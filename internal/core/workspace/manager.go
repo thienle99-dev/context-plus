@@ -1,8 +1,6 @@
 package workspace
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -57,9 +55,9 @@ func (m *Manager) InitProject(rootPath, projectID string) (*Project, error) {
 		return nil, err
 	}
 
+	// Use directory name as project ID if not provided
 	if projectID == "" {
-		hash := sha256.Sum256([]byte(absRoot))
-		projectID = hex.EncodeToString(hash[:])[:8]
+		projectID = filepath.Base(absRoot)
 	}
 
 	if p, ok := m.projects[projectID]; ok {
