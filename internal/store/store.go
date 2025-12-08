@@ -224,3 +224,34 @@ func (s *Store) GetReferencesTo(symbolID int64) ([]Reference, error) {
 	}
 	return refs, nil
 }
+
+func (s *Store) GetReferencesFrom(symbolID int64) ([]Reference, error) {
+	rows, err := s.db.Query(`SELECT id, source_symbol_id, target_symbol_id, file_path, line, kind FROM symbol_references WHERE source_symbol_id = ?`, symbolID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var refs []Reference
+	for rows.Next() {
+		var ref Reference
+		if err := rows.Scan(&ref.ID, &ref.SourceSymbolID, &ref.TargetSymbolID, &ref.FilePath, &ref.Line, &ref.Kind); err != nil {
+			return nil, err
+		}
+		refs = append(refs, ref)
+	}
+	return refs, nil
+}
+
+func (s *Store) GetSymbolByID(id int64) (*Symbol, error) {
+	row := s.db.QueryRow(`SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE id = ?`, id)
+	var sym Symbol
+	err := row.Scan(&sym.ID, &sym.FilePath, &sym.Name, &sym.Kind, &sym.StartLine, &sym.EndLine, &sym.Signature, &sym.Doc)
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("symbol not found")
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &sym, nil
+}

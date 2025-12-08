@@ -18,9 +18,9 @@
 
 ## Phase 3: Graphs & Architecture
 
-- [ ] Implement Graph Builder (Call/Import/Reverse) <!-- id: 13 -->
-- [ ] Implement Architecture Mapper (`get_architecture_map`) <!-- id: 14 -->
-- [ ] Implement Graph Tools (`get_call_graph`, etc.) <!-- id: 15 -->
+- [x] Implement Graph Builder (Call/Import/Reverse) <!-- id: 13 -->
+- [x] Implement Architecture Mapper (`get_architecture_map`) <!-- id: 14 -->
+- [x] Implement Graph Tools (`get_call_graph`, etc.) <!-- id: 15 -->
 
 ## Phase 4: Refactoring & Extras
 

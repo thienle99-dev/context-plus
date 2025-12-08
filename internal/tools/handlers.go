@@ -23,5 +23,8 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.searchTextTool(), h.HandleSearchText)
 	s.AddTool(h.readFileSymbolsTool(), h.HandleReadFileSymbols)
 	s.AddTool(h.searchSemanticTool(), h.HandleSearchSemantic)
+	s.AddTool(h.getCallGraphTool(), h.HandleGetCallGraph)
+	s.AddTool(h.getReverseCallGraphTool(), h.HandleGetReverseCallGraph)
+	s.AddTool(h.getArchitectureMapTool(), h.HandleGetArchitectureMap)
 	// Add others...
 }
