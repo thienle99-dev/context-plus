@@ -112,3 +112,14 @@ func (m *Manager) CloseProject(id string) error {
 	delete(m.projects, id)
 	return nil
 }
+
+func (m *Manager) ListProjects() []string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	projects := make([]string, 0, len(m.projects))
+	for id := range m.projects {
+		projects = append(projects, id)
+	}
+	return projects
+}

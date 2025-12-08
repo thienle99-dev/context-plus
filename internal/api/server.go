@@ -31,12 +31,18 @@ func (s *Server) GetPort() int {
 func (s *Server) Start() error {
 	mux := http.NewServeMux()
 
+	// Serve dashboard UI
+	mux.HandleFunc("/", s.handleDashboard)
+
 	// Health check
 	mux.HandleFunc("/health", s.handleHealth)
 
 	// Projects
 	mux.HandleFunc("/api/projects", s.handleProjects)
 	mux.HandleFunc("/api/projects/", s.handleProjectDetail)
+
+	// Tools
+	mux.HandleFunc("/api/tools", s.handleTools)
 
 	// Data endpoints
 	mux.HandleFunc("/api/files", s.handleFiles)
@@ -101,6 +107,11 @@ func corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write([]byte(dashboardHTML))
+}
+
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"status": "ok",
@@ -109,9 +120,31 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleProjects(w http.ResponseWriter, r *http.Request) {
-	// This would require adding a ListProjects method to Manager
+	projects := s.manager.ListProjects()
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"message": "Projects list endpoint",
+		"projects": projects,
+		"count":    len(projects),
+	})
+}
+
+func (s *Server) handleTools(w http.ResponseWriter, r *http.Request) {
+	tools := []map[string]string{
+		{"name": "init_index", "description": "Initialize and index a project"},
+		{"name": "list_files", "description": "List all indexed files"},
+		{"name": "read_file", "description": "Read file content"},
+		{"name": "read_file_symbols", "description": "Get symbols in a file"},
+		{"name": "search_text", "description": "Search text in code"},
+		{"name": "search_semantic", "description": "Semantic code search"},
+		{"name": "get_call_graph", "description": "Get function call graph"},
+		{"name": "get_reverse_call_graph", "description": "Get reverse call graph"},
+		{"name": "get_architecture_map", "description": "Get project architecture"},
+		{"name": "get_file_history", "description": "Get file change history"},
+		{"name": "get_change_log", "description": "Get project changelog"},
+		{"name": "get_code_metrics", "description": "Get code metrics"},
+	}
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"tools": tools,
+		"count": len(tools),
 	})
 }
 
