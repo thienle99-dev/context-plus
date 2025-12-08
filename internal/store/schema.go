@@ -1,0 +1,66 @@
+package store
+
+const schema = `
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS files (
+    path TEXT PRIMARY KEY,
+    hash TEXT,
+    size INTEGER,
+    mod_time INTEGER,
+    language TEXT,
+    loc INTEGER,
+    complexity INTEGER,
+    last_summary_hash TEXT
+);
+
+CREATE TABLE IF NOT EXISTS file_summaries (
+    file_path TEXT PRIMARY KEY,
+    summary TEXT,
+    updated_at INTEGER,
+    FOREIGN KEY(file_path) REFERENCES files(path) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS chunks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file_path TEXT,
+    start_line INTEGER,
+    end_line INTEGER,
+    text TEXT,
+    FOREIGN KEY(file_path) REFERENCES files(path) ON DELETE CASCADE
+);
+
+-- We will add vec_code and vec_docs virtual tables later when sqlite-vec is initialized.
+
+CREATE TABLE IF NOT EXISTS symbols (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file_path TEXT,
+    name TEXT,
+    kind TEXT,
+    start_line INTEGER,
+    end_line INTEGER,
+    signature TEXT,
+    doc TEXT,
+    FOREIGN KEY(file_path) REFERENCES files(path) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS references (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_symbol_id INTEGER,
+    target_symbol_id INTEGER,
+    file_path TEXT,
+    line INTEGER,
+    kind TEXT,
+    FOREIGN KEY(file_path) REFERENCES files(path) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file_path TEXT,
+    timestamp INTEGER,
+    diff TEXT,
+    author TEXT,
+    action TEXT,
+    FOREIGN KEY(file_path) REFERENCES files(path) ON DELETE CASCADE
+);
+`
