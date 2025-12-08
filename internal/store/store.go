@@ -67,6 +67,26 @@ type CodeChunk struct {
 	Text      string
 }
 
+type Symbol struct {
+	ID        int64
+	FilePath  string
+	Name      string
+	Kind      string
+	StartLine int
+	EndLine   int
+	Signature string
+	Doc       string
+}
+
+type Reference struct {
+	ID             int64
+	SourceSymbolID int64
+	TargetSymbolID int64
+	FilePath       string
+	Line           int
+	Kind           string
+}
+
 func (s *Store) UpsertFile(meta FileMeta) error {
 	query := `
 	INSERT INTO files (path, hash, size, mod_time, language, loc, complexity, last_summary_hash)
@@ -174,4 +194,71 @@ func (s *Store) SearchChunks(query string, limit int) ([]CodeChunk, error) {
 		results = append(results, c)
 	}
 	return results, nil
+}
+
+// Symbol Operations
+
+func (s *Store) InsertSymbol(sym Symbol) (int64, error) {
+	res, err := s.db.Exec(`INSERT INTO symbols (file_path, name, kind, start_line, end_line, signature, doc) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		sym.FilePath, sym.Name, sym.Kind, sym.StartLine, sym.EndLine, sym.Signature, sym.Doc)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+func (s *Store) GetSymbolsByFile(path string) ([]Symbol, error) {
+	rows, err := s.db.Query(`SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE file_path = ?`, path)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var symbols []Symbol
+	for rows.Next() {
+		var sym Symbol
+		if err := rows.Scan(&sym.ID, &sym.FilePath, &sym.Name, &sym.Kind, &sym.StartLine, &sym.EndLine, &sym.Signature, &sym.Doc); err != nil {
+			return nil, err
+		}
+		symbols = append(symbols, sym)
+	}
+	return symbols, nil
+}
+
+func (s *Store) DeleteSymbols(filePath string) error {
+	// Cascade delete should handle references if configured, but let's be safe or strict.
+	// We should probably delete references where this file is the source.
+	_, err := s.db.Exec(`DELETE FROM symbols WHERE file_path = ?`, filePath)
+	if err != nil {
+		return err
+	}
+	// Also delete references originating from this file
+	_, err = s.db.Exec(`DELETE FROM references WHERE file_path = ?`, filePath)
+	return err
+}
+
+// Reference Operations
+
+func (s *Store) InsertReference(ref Reference) error {
+	_, err := s.db.Exec(`INSERT INTO references (source_symbol_id, target_symbol_id, file_path, line, kind) VALUES (?, ?, ?, ?, ?)`,
+		ref.SourceSymbolID, ref.TargetSymbolID, ref.FilePath, ref.Line, ref.Kind)
+	return err
+}
+
+func (s *Store) GetReferencesTo(symbolID int64) ([]Reference, error) {
+	rows, err := s.db.Query(`SELECT id, source_symbol_id, target_symbol_id, file_path, line, kind FROM references WHERE target_symbol_id = ?`, symbolID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var refs []Reference
+	for rows.Next() {
+		var ref Reference
+		if err := rows.Scan(&ref.ID, &ref.SourceSymbolID, &ref.TargetSymbolID, &ref.FilePath, &ref.Line, &ref.Kind); err != nil {
+			return nil, err
+		}
+		refs = append(refs, ref)
+	}
+	return refs, nil
 }

@@ -7,12 +7,14 @@ import (
 	stdOs "os"
 
 	"github.com/context-plus/server/internal/core/workspace"
+	"github.com/context-plus/server/internal/embeddings"
 	"github.com/context-plus/server/internal/fs"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type Handler struct {
-	Manager *workspace.Manager
+	Manager  *workspace.Manager
+	Embedder embeddings.Embedder
 }
 
 func NewHandler(m *workspace.Manager) *Handler {
@@ -25,6 +27,8 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.listFilesTool(), h.HandleListFiles)
 	s.AddTool(h.readFileTool(), h.HandleReadFile)
 	s.AddTool(h.searchTextTool(), h.HandleSearchText)
+	s.AddTool(h.readFileSymbolsTool(), h.HandleReadFileSymbols)
+	s.AddTool(h.searchSemanticTool(), h.HandleSearchSemantic)
 	// Add others...
 }
 
@@ -199,6 +203,128 @@ func (h *Handler) HandleSearchText(ctx context.Context, req *mcp.CallToolRequest
 	}
 
 	out, _ := json.MarshalIndent(chunks, "", "  ")
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{
+			&mcp.TextContent{
+				Text: string(out),
+			},
+		},
+	}, nil
+}
+
+func (h *Handler) readFileSymbolsTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "read_file_symbols",
+		Description: "Get symbols defined in a file",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"path":       map[string]interface{}{"type": "string"},
+			},
+			"required": []string{"project_id", "path"},
+		},
+	}
+}
+
+func (h *Handler) HandleReadFileSymbols(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		Path      string `json:"path"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.Manager.GetProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	relPath, err := fs.RelPath(p.RootPath, args.Path)
+	if err != nil {
+		// try normalizing if absolute provided, assuming args.Path might be absolute or relative
+		// Actually store expects relative path usually if indexed that way.
+		// Let's try to normalize it.
+		absPath, err2 := fs.NormalizePath(p.RootPath, args.Path)
+		if err2 == nil {
+			relPath, _ = fs.RelPath(p.RootPath, absPath)
+		} else {
+			// If normalization failed, maybe it's already relative?
+			// But existing fs.RelPath tries to match root.
+			return nil, err
+		}
+	}
+
+	// Ensure relPath matches what is in store (no leading slash?)
+	// fs.RelPath typically returns cleaned relative path.
+
+	symbols, err := p.Store.GetSymbolsByFile(relPath)
+	if err != nil {
+		return nil, err
+	}
+
+	out, _ := json.MarshalIndent(symbols, "", "  ")
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{
+			&mcp.TextContent{
+				Text: string(out),
+			},
+		},
+	}, nil
+}
+
+func (h *Handler) searchSemanticTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "search_semantic",
+		Description: "Search code semantically using embeddings",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"query":      map[string]interface{}{"type": "string"},
+			},
+			"required": []string{"project_id", "query"},
+		},
+	}
+}
+
+func (h *Handler) HandleSearchSemantic(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		Query     string `json:"query"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	if h.Embedder == nil {
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{
+				&mcp.TextContent{
+					Text: "Semantic search is not enabled (no embedder configured).",
+				},
+			},
+			IsError: true,
+		}, nil
+	}
+
+	p, err := h.Manager.GetProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	queryVec, err := h.Embedder.Embed(args.Query)
+	if err != nil {
+		return nil, fmt.Errorf("embedding failed: %v", err)
+	}
+
+	results, err := p.Store.SearchCodeEmbeddings(queryVec, 20)
+	if err != nil {
+		return nil, err
+	}
+
+	out, _ := json.MarshalIndent(results, "", "  ")
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
 			&mcp.TextContent{

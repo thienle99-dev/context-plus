@@ -30,7 +30,17 @@ CREATE TABLE IF NOT EXISTS chunks (
     FOREIGN KEY(file_path) REFERENCES files(path) ON DELETE CASCADE
 );
 
--- We will add vec_code and vec_docs virtual tables later when sqlite-vec is initialized.
+CREATE TABLE IF NOT EXISTS vec_code (
+    chunk_id INTEGER PRIMARY KEY,
+    vector BLOB,
+    FOREIGN KEY(chunk_id) REFERENCES chunks(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS vec_docs (
+    file_path TEXT PRIMARY KEY,
+    vector BLOB,
+    FOREIGN KEY(file_path) REFERENCES files(path) ON DELETE CASCADE
+);
 
 CREATE TABLE IF NOT EXISTS symbols (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

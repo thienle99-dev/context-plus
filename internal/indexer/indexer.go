@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/context-plus/server/internal/fs"
+	"github.com/context-plus/server/internal/parser"
 	"github.com/context-plus/server/internal/store"
 )
 
@@ -186,6 +187,46 @@ func (i *Indexer) indexFile(absPath string) error {
 	}
 	if err := i.store.ReplaceChunks(relPath, chunks); err != nil {
 		return err
+	}
+
+	if err := i.store.ReplaceChunks(relPath, chunks); err != nil {
+		return err
+	}
+
+	// Index Symbols
+	if err := i.indexSymbols(relPath, content); err != nil {
+		fmt.Printf("Symbol indexing failed for %s: %v\n", relPath, err)
+		// Non-fatal, continue
+	}
+
+	return nil
+}
+
+func (i *Indexer) indexSymbols(relPath string, content []byte) error {
+	// Simple parser selection for now
+	var p parser.LanguageParser
+	if strings.HasSuffix(relPath, ".go") {
+		p = parser.NewGoParser()
+	}
+
+	if p == nil {
+		return nil
+	}
+
+	res, err := p.Parse(relPath, content)
+	if err != nil {
+		return err
+	}
+
+	// Transactional update for symbols would be better, but doing sequentially for now
+	if err := i.store.DeleteSymbols(relPath); err != nil {
+		return err
+	}
+
+	for _, sym := range res.Symbols {
+		if _, err := i.store.InsertSymbol(sym); err != nil {
+			return err
+		}
 	}
 
 	return nil

@@ -11,10 +11,10 @@
 
 ## Phase 2: Intelligence
 
-- [ ] Implement `internal/parser`: Go AST Parser Plugin <!-- id: 8 -->
-- [ ] Implement `sqlite-vec` integration for Embeddings <!-- id: 9 -->
-- [ ] Implement Symbol Indexing (Defs & Refs) <!-- id: 10 -->
-- [ ] Implement Semantic Search Tool <!-- id: 11 -->
+- [x] Implement `internal/parser`: Go AST Parser Plugin <!-- id: 8 -->
+- [x] Implement `sqlite-vec` integration for Embeddings <!-- id: 9 -->
+- [x] Implement Symbol Indexing (Defs & Refs) <!-- id: 10 -->
+- [x] Implement Semantic Search Tool <!-- id: 11 -->
 
 ## Phase 3: Graphs & Architecture
 
