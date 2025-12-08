@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/context-plus/server/internal/core/workspace"
@@ -54,6 +55,9 @@ func (s *Server) Start() error {
 
 	// Stats
 	mux.HandleFunc("/api/stats", s.handleStats)
+
+	// Search
+	mux.HandleFunc("/api/search", s.handleSearch)
 
 	// Try to start server, auto-increment port if in use
 	maxAttempts := 10
@@ -315,5 +319,71 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 		"uptime":  time.Since(time.Now()).String(), // Would need to track actual start time
 		"version": "0.1.0",
 		"status":  "running",
+	})
+}
+
+func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
+	projectID := r.URL.Query().Get("project_id")
+	query := r.URL.Query().Get("q")
+	mode := r.URL.Query().Get("mode") // "text" or "semantic"
+
+	if projectID == "" || query == "" {
+		http.Error(w, "project_id and q required", http.StatusBadRequest)
+		return
+	}
+
+	project, err := s.manager.GetProject(projectID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+
+	var results []map[string]interface{}
+
+	if mode == "semantic" {
+		// Semantic search (placeholder - would need embedder)
+		results = []map[string]interface{}{
+			{"message": "Semantic search not yet configured"},
+		}
+	} else {
+		// Text search
+		files, err := project.Store.ListFiles()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		// Simple text search through file paths and symbols
+		for _, file := range files {
+			// Search in file path
+			if strings.Contains(strings.ToLower(file.Path), strings.ToLower(query)) {
+				results = append(results, map[string]interface{}{
+					"type": "file",
+					"path": file.Path,
+					"loc":  file.LOC,
+				})
+			}
+
+			// Search in symbols
+			symbols, _ := project.Store.GetSymbolsByFile(file.Path)
+			for _, sym := range symbols {
+				if strings.Contains(strings.ToLower(sym.Name), strings.ToLower(query)) || strings.Contains(strings.ToLower(sym.Signature), strings.ToLower(query)) {
+					results = append(results, map[string]interface{}{
+						"type":      "symbol",
+						"name":      sym.Name,
+						"kind":      sym.Kind,
+						"file_path": sym.FilePath,
+						"line":      sym.StartLine,
+					})
+				}
+			}
+		}
+	}
+
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"query":   query,
+		"mode":    mode,
+		"count":   len(results),
+		"results": results,
 	})
 }
