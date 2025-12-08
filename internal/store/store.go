@@ -195,20 +195,20 @@ func (s *Store) DeleteSymbols(filePath string) error {
 		return err
 	}
 	// Also delete references originating from this file
-	_, err = s.db.Exec(`DELETE FROM references WHERE file_path = ?`, filePath)
+	_, err = s.db.Exec(`DELETE FROM symbol_references WHERE file_path = ?`, filePath)
 	return err
 }
 
 // Reference Operations
 
 func (s *Store) InsertReference(ref Reference) error {
-	_, err := s.db.Exec(`INSERT INTO references (source_symbol_id, target_symbol_id, file_path, line, kind) VALUES (?, ?, ?, ?, ?)`,
+	_, err := s.db.Exec(`INSERT INTO symbol_references (source_symbol_id, target_symbol_id, file_path, line, kind) VALUES (?, ?, ?, ?, ?)`,
 		ref.SourceSymbolID, ref.TargetSymbolID, ref.FilePath, ref.Line, ref.Kind)
 	return err
 }
 
 func (s *Store) GetReferencesTo(symbolID int64) ([]Reference, error) {
-	rows, err := s.db.Query(`SELECT id, source_symbol_id, target_symbol_id, file_path, line, kind FROM references WHERE target_symbol_id = ?`, symbolID)
+	rows, err := s.db.Query(`SELECT id, source_symbol_id, target_symbol_id, file_path, line, kind FROM symbol_references WHERE target_symbol_id = ?`, symbolID)
 	if err != nil {
 		return nil, err
 	}

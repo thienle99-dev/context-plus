@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS symbols (
     FOREIGN KEY(file_path) REFERENCES files(path) ON DELETE CASCADE
 );
 
-CREATE TABLE IF NOT EXISTS references (
+CREATE TABLE IF NOT EXISTS symbol_references (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_symbol_id INTEGER,
     target_symbol_id INTEGER,
