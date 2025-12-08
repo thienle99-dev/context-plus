@@ -1,0 +1,286 @@
+package api
+
+import (
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/context-plus/server/internal/core/workspace"
+	"github.com/context-plus/server/internal/logger"
+)
+
+type Server struct {
+	manager *workspace.Manager
+	port    int
+}
+
+func NewServer(manager *workspace.Manager, port int) *Server {
+	return &Server{
+		manager: manager,
+		port:    port,
+	}
+}
+
+func (s *Server) GetPort() int {
+	return s.port
+}
+
+func (s *Server) Start() error {
+	mux := http.NewServeMux()
+
+	// Health check
+	mux.HandleFunc("/health", s.handleHealth)
+
+	// Projects
+	mux.HandleFunc("/api/projects", s.handleProjects)
+	mux.HandleFunc("/api/projects/", s.handleProjectDetail)
+
+	// Data endpoints
+	mux.HandleFunc("/api/files", s.handleFiles)
+	mux.HandleFunc("/api/symbols", s.handleSymbols)
+	mux.HandleFunc("/api/metrics", s.handleMetrics)
+
+	// Logs
+	mux.HandleFunc("/api/logs", s.handleLogs)
+
+	// Stats
+	mux.HandleFunc("/api/stats", s.handleStats)
+
+	// Try to start server, auto-increment port if in use
+	maxAttempts := 10
+	originalPort := s.port
+
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		addr := fmt.Sprintf(":%d", s.port)
+		logger.Info("Attempting to start HTTP API server", map[string]interface{}{
+			"port":    s.port,
+			"attempt": attempt + 1,
+		})
+
+		listener, err := net.Listen("tcp", addr)
+		if err != nil {
+			// Port is in use, try next port
+			logger.Warn("Port already in use, trying next port", map[string]interface{}{
+				"port": s.port,
+			})
+			s.port++
+			continue
+		}
+
+		// Successfully bound to port
+		if s.port != originalPort {
+			logger.Info("Using alternate port", map[string]interface{}{
+				"original_port": originalPort,
+				"actual_port":   s.port,
+			})
+		}
+
+		logger.Info("HTTP API server started successfully", map[string]interface{}{"port": s.port})
+
+		return http.Serve(listener, corsMiddleware(mux))
+	}
+
+	return fmt.Errorf("failed to start server after %d attempts (tried ports %d-%d)", maxAttempts, originalPort, s.port-1)
+}
+
+func corsMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+
+		if r.Method == "OPTIONS" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"status": "ok",
+		"time":   time.Now().Format(time.RFC3339),
+	})
+}
+
+func (s *Server) handleProjects(w http.ResponseWriter, r *http.Request) {
+	// This would require adding a ListProjects method to Manager
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"message": "Projects list endpoint",
+	})
+}
+
+func (s *Server) handleProjectDetail(w http.ResponseWriter, r *http.Request) {
+	projectID := r.URL.Path[len("/api/projects/"):]
+	if projectID == "" {
+		http.Error(w, "Project ID required", http.StatusBadRequest)
+		return
+	}
+
+	project, err := s.manager.GetProject(projectID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"id":   project.ID,
+		"path": project.RootPath,
+	})
+}
+
+func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
+	projectID := r.URL.Query().Get("project_id")
+	if projectID == "" {
+		http.Error(w, "project_id required", http.StatusBadRequest)
+		return
+	}
+
+	project, err := s.manager.GetProject(projectID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+
+	files, err := project.Store.ListFiles()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"project_id": projectID,
+		"count":      len(files),
+		"files":      files,
+	})
+}
+
+func (s *Server) handleSymbols(w http.ResponseWriter, r *http.Request) {
+	projectID := r.URL.Query().Get("project_id")
+	filePath := r.URL.Query().Get("file_path")
+
+	if projectID == "" {
+		http.Error(w, "project_id required", http.StatusBadRequest)
+		return
+	}
+
+	project, err := s.manager.GetProject(projectID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+
+	if filePath == "" {
+		// Return all symbols (could be expensive)
+		http.Error(w, "file_path required", http.StatusBadRequest)
+		return
+	}
+
+	symbols, err := project.Store.GetSymbolsByFile(filePath)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"project_id": projectID,
+		"file_path":  filePath,
+		"count":      len(symbols),
+		"symbols":    symbols,
+	})
+}
+
+func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
+	projectID := r.URL.Query().Get("project_id")
+	if projectID == "" {
+		http.Error(w, "project_id required", http.StatusBadRequest)
+		return
+	}
+
+	project, err := s.manager.GetProject(projectID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+
+	files, err := project.Store.ListFiles()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	totalLOC := 0
+	totalComplexity := 0
+	languageCount := make(map[string]int)
+
+	for _, file := range files {
+		totalLOC += file.LOC
+		totalComplexity += file.Complexity
+		languageCount[file.Language]++
+	}
+
+	avgComplexity := 0.0
+	if len(files) > 0 {
+		avgComplexity = float64(totalComplexity) / float64(len(files))
+	}
+
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"project_id":         projectID,
+		"total_files":        len(files),
+		"total_loc":          totalLOC,
+		"total_complexity":   totalComplexity,
+		"average_complexity": avgComplexity,
+		"languages":          languageCount,
+	})
+}
+
+func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
+	limitStr := r.URL.Query().Get("limit")
+	limit := 100
+	if limitStr != "" {
+		if l, err := strconv.Atoi(limitStr); err == nil {
+			limit = l
+		}
+	}
+
+	logs := logger.GetLogger().GetRecentLogs(limit)
+
+	// Format logs for JSON
+	type FormattedLog struct {
+		Timestamp string                 `json:"timestamp"`
+		Level     string                 `json:"level"`
+		Message   string                 `json:"message"`
+		Context   map[string]interface{} `json:"context,omitempty"`
+	}
+
+	formatted := make([]FormattedLog, len(logs))
+	levelNames := []string{"DEBUG", "INFO", "WARN", "ERROR"}
+
+	for i, log := range logs {
+		formatted[i] = FormattedLog{
+			Timestamp: log.Timestamp.Format(time.RFC3339),
+			Level:     levelNames[log.Level],
+			Message:   log.Message,
+			Context:   log.Context,
+		}
+	}
+
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"count": len(formatted),
+		"logs":  formatted,
+	})
+}
+
+func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
+	// Overall system stats
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"uptime":  time.Since(time.Now()).String(), // Would need to track actual start time
+		"version": "0.1.0",
+		"status":  "running",
+	})
+}

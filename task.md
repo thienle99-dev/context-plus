@@ -24,6 +24,6 @@
 
 ## Phase 4: Refactoring & Extras
 
-- [ ] Implement `internal/history`: Local Changelog <!-- id: 17 -->
-- [ ] Implement Refactoring Tools (`rename`, `move`, `extract`) <!-- id: 18 -->
-- [ ] Implement Code Metrics & Summarization <!-- id: 19 -->
+- [x] Implement `internal/history`: Local Changelog <!-- id: 17 -->
+- [x] Implement Refactoring Tools (`rename`, `move`, `extract`) <!-- id: 18 -->
+- [x] Implement Code Metrics & Summarization <!-- id: 19 -->

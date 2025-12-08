@@ -255,3 +255,50 @@ func (s *Store) GetSymbolByID(id int64) (*Symbol, error) {
 	}
 	return &sym, nil
 }
+
+// History Operations
+
+func (s *Store) InsertHistory(entry HistoryEntry) (int64, error) {
+	res, err := s.db.Exec(`INSERT INTO history (file_path, timestamp, diff, author, action) VALUES (?, ?, ?, ?, ?)`,
+		entry.FilePath, entry.Timestamp, entry.Diff, entry.Author, entry.Action)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+func (s *Store) GetFileHistory(filePath string, limit int) ([]HistoryEntry, error) {
+	rows, err := s.db.Query(`SELECT id, file_path, timestamp, diff, author, action FROM history WHERE file_path = ? ORDER BY timestamp DESC LIMIT ?`, filePath, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var entries []HistoryEntry
+	for rows.Next() {
+		var entry HistoryEntry
+		if err := rows.Scan(&entry.ID, &entry.FilePath, &entry.Timestamp, &entry.Diff, &entry.Author, &entry.Action); err != nil {
+			return nil, err
+		}
+		entries = append(entries, entry)
+	}
+	return entries, nil
+}
+
+func (s *Store) GetRecentHistory(limit int) ([]HistoryEntry, error) {
+	rows, err := s.db.Query(`SELECT id, file_path, timestamp, diff, author, action FROM history ORDER BY timestamp DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var entries []HistoryEntry
+	for rows.Next() {
+		var entry HistoryEntry
+		if err := rows.Scan(&entry.ID, &entry.FilePath, &entry.Timestamp, &entry.Diff, &entry.Author, &entry.Action); err != nil {
+			return nil, err
+		}
+		entries = append(entries, entry)
+	}
+	return entries, nil
+}

@@ -26,5 +26,8 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.getCallGraphTool(), h.HandleGetCallGraph)
 	s.AddTool(h.getReverseCallGraphTool(), h.HandleGetReverseCallGraph)
 	s.AddTool(h.getArchitectureMapTool(), h.HandleGetArchitectureMap)
+	s.AddTool(h.getFileHistoryTool(), h.HandleGetFileHistory)
+	s.AddTool(h.getChangeLogTool(), h.HandleGetChangeLog)
+	s.AddTool(h.getCodeMetricsTool(), h.HandleGetCodeMetrics)
 	// Add others...
 }

@@ -8,13 +8,16 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/context-plus/server/internal/api"
 	"github.com/context-plus/server/internal/core/workspace"
+	"github.com/context-plus/server/internal/logger"
 	"github.com/context-plus/server/internal/tools"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func main() {
 	configFlag := flag.Bool("config", false, "Generate MCP configuration for IDEs")
+	apiPort := flag.Int("api-port", 8080, "HTTP API server port")
 	flag.Parse()
 
 	if *configFlag {
@@ -45,13 +48,36 @@ func main() {
 		log.Fatal(err)
 	}
 	dbDir := filepath.Join(home, ".context-plus", "dbs")
+	logDir := filepath.Join(home, ".context-plus", "logs")
+
+	// Initialize logger
+	if err := logger.InitLogger(logDir, 1000); err != nil {
+		log.Fatalf("Failed to init logger: %v", err)
+	}
+	defer logger.GetLogger().Close()
+
+	logger.Info("Starting Context Plus", map[string]interface{}{
+		"version":  "0.1.0",
+		"api_port": *apiPort,
+	})
 
 	manager, err := workspace.NewManager(dbDir)
 	if err != nil {
+		logger.Error("Failed to init manager", map[string]interface{}{"error": err.Error()})
 		log.Fatalf("Failed to init manager: %v", err)
 	}
 
 	handler := tools.NewHandler(manager)
+
+	// Start HTTP API server in background
+	apiServer := api.NewServer(manager, *apiPort)
+	go func() {
+		logger.Info("Starting HTTP API server", map[string]interface{}{"port": *apiPort})
+		if err := apiServer.Start(); err != nil {
+			logger.Error("HTTP API server error", map[string]interface{}{"error": err.Error()})
+			log.Printf("HTTP API server error: %v", err)
+		}
+	}()
 
 	server := mcp.NewServer(
 		&mcp.Implementation{
@@ -63,8 +89,10 @@ func main() {
 
 	handler.RegisterTools(server)
 
+	logger.Info("Starting MCP server")
 	// stdio transport
 	if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
+		logger.Error("MCP server error", map[string]interface{}{"error": err.Error()})
 		log.Printf("Server error: %v", err)
 	}
 }

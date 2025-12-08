@@ -48,3 +48,12 @@ func NewNullString(s string) sql.NullString {
 	}
 	return sql.NullString{String: s, Valid: true}
 }
+
+type HistoryEntry struct {
+	ID        int64
+	FilePath  string
+	Timestamp int64
+	Diff      string
+	Author    string
+	Action    string
+}
