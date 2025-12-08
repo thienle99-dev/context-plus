@@ -49,44 +49,6 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
-type FileMeta struct {
-	Path            string
-	Hash            string
-	Size            int64
-	ModTime         int64
-	Language        string
-	LOC             int
-	Complexity      int
-	LastSummaryHash string
-}
-
-type CodeChunk struct {
-	FilePath  string
-	StartLine int
-	EndLine   int
-	Text      string
-}
-
-type Symbol struct {
-	ID        int64
-	FilePath  string
-	Name      string
-	Kind      string
-	StartLine int
-	EndLine   int
-	Signature string
-	Doc       string
-}
-
-type Reference struct {
-	ID             int64
-	SourceSymbolID int64
-	TargetSymbolID int64
-	FilePath       string
-	Line           int
-	Kind           string
-}
-
 func (s *Store) UpsertFile(meta FileMeta) error {
 	query := `
 	INSERT INTO files (path, hash, size, mod_time, language, loc, complexity, last_summary_hash)
