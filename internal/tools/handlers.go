@@ -42,4 +42,9 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.findSimilarCodeTool(), h.HandleFindSimilarCode)
 	s.AddTool(h.getCloneGroupsTool(), h.HandleGetCloneGroups)
 	s.AddTool(h.suggestRefactoringTool(), h.HandleSuggestRefactoring)
+
+	s.AddTool(h.analyzeGitHistoryTool(), h.HandleAnalyzeGitHistory)
+	s.AddTool(h.getFileBlameTool(), h.HandleGetFileBlame)
+	s.AddTool(h.getCommitImpactTool(), h.HandleGetCommitImpact)
+	s.AddTool(h.trackCodeOwnershipTool(), h.HandleTrackCodeOwnership)
 }

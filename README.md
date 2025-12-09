@@ -162,6 +162,21 @@ Once connected, the following tools are available to the AI assistant:
   - `min_clone_size` (optional): Minimum lines for a code block (default: 5).
   - `min_similarity` (optional): Minimum similarity threshold (0.0-1.0, default: 0.9).
 
+**Git Integration:**
+
+- **`analyze_git_history`**: Analyze git history to find code churn and hot spots.
+  - `project_id`: Project identifier.
+  - `since_days` (optional): Number of days to look back (default: 90).
+- **`get_file_blame`**: Get enhanced git blame information with context for a file.
+  - `project_id`: Project identifier.
+  - `file_path`: File path to get blame for.
+- **`get_commit_impact`**: Show files affected by a specific commit.
+  - `project_id`: Project identifier.
+  - `commit_hash`: Git commit hash.
+- **`track_code_ownership`**: Identify code owners based on git history.
+  - `project_id`: Project identifier.
+  - `file_path`: File path to analyze ownership.
+
 ## 🏗️ Roadmap
 
 The project is evolving to include:

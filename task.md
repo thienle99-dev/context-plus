@@ -106,13 +106,13 @@
 
 ### Git Integration
 
-- [ ] Integrate with `git` command or `go-git` library <!-- id: 71 -->
-- [ ] Implement `analyze_git_history` - Code churn, hot spots <!-- id: 72 -->
-- [ ] Implement `get_file_blame` - Enhanced blame with context <!-- id: 73 -->
-- [ ] Implement `get_commit_impact` - Show files affected by commit <!-- id: 74 -->
-- [ ] Implement `track_code_ownership` - Identify code owners <!-- id: 75 -->
-- [ ] Parse git log and blame output <!-- id: 76 -->
-- [ ] Store git metadata in database <!-- id: 77 -->
+- [x] Integrate with `git` command or `go-git` library <!-- id: 71 -->
+- [x] Implement `analyze_git_history` - Code churn, hot spots <!-- id: 72 -->
+- [x] Implement `get_file_blame` - Enhanced blame with context <!-- id: 73 -->
+- [x] Implement `get_commit_impact` - Show files affected by commit <!-- id: 74 -->
+- [x] Implement `track_code_ownership` - Identify code owners <!-- id: 75 -->
+- [x] Parse git log and blame output <!-- id: 76 -->
+- [x] Store git metadata in database <!-- id: 77 -->
 
 ### Security & Vulnerability Scanning
 
