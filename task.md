@@ -116,13 +116,13 @@
 
 ### Security & Vulnerability Scanning
 
-- [ ] Implement `scan_security_issues` - Detect common vulnerabilities <!-- id: 78 -->
-- [ ] Implement `detect_hardcoded_secrets` - Find API keys, passwords <!-- id: 79 -->
-- [ ] Implement `check_sql_injection` - Identify SQL injection risks <!-- id: 80 -->
+- [x] Implement `scan_security_issues` - Detect common vulnerabilities <!-- id: 78 -->
+- [x] Implement `detect_hardcoded_secrets` - Find API keys, passwords <!-- id: 79 -->
+- [x] Implement `check_sql_injection` - Identify SQL injection risks <!-- id: 80 -->
 - [ ] Implement `analyze_dependency_vulnerabilities` - CVE scanning <!-- id: 81 -->
 - [ ] Implement `check_license_compliance` - License analysis <!-- id: 82 -->
-- [ ] Integrate with security tools (gosec, semgrep) <!-- id: 83 -->
-- [ ] Pattern matching for secrets (regex-based) <!-- id: 84 -->
+- [x] Integrate with security tools (gosec, semgrep) <!-- id: 83 -->
+- [x] Pattern matching for secrets (regex-based) <!-- id: 84 -->
 - [ ] CVE database integration (OSV, NVD) <!-- id: 85 -->
 
 ### Performance Profiling Integration

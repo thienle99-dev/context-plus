@@ -47,4 +47,8 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.getFileBlameTool(), h.HandleGetFileBlame)
 	s.AddTool(h.getCommitImpactTool(), h.HandleGetCommitImpact)
 	s.AddTool(h.trackCodeOwnershipTool(), h.HandleTrackCodeOwnership)
+
+	s.AddTool(h.scanSecurityIssuesTool(), h.HandleScanSecurityIssues)
+	s.AddTool(h.detectHardcodedSecretsTool(), h.HandleDetectHardcodedSecrets)
+	s.AddTool(h.checkSQLInjectionTool(), h.HandleCheckSQLInjection)
 }

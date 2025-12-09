@@ -177,6 +177,18 @@ Once connected, the following tools are available to the AI assistant:
   - `project_id`: Project identifier.
   - `file_path`: File path to analyze ownership.
 
+**Security Scanning:**
+
+- **`scan_security_issues`**: Detect common security vulnerabilities in code.
+  - `project_id`: Project identifier.
+  - `file_path` (optional): File path to scan (scans all files if not provided).
+- **`detect_hardcoded_secrets`**: Find hardcoded API keys, passwords, and other secrets.
+  - `project_id`: Project identifier.
+  - `file_path` (optional): File path to scan (scans all files if not provided).
+- **`check_sql_injection`**: Identify potential SQL injection vulnerabilities.
+  - `project_id`: Project identifier.
+  - `file_path` (optional): File path to scan (scans all files if not provided).
+
 ## 🏗️ Roadmap
 
 The project is evolving to include:
