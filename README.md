@@ -188,6 +188,10 @@ Once connected, the following tools are available to the AI assistant:
 - **`check_sql_injection`**: Identify potential SQL injection vulnerabilities.
   - `project_id`: Project identifier.
   - `file_path` (optional): File path to scan (scans all files if not provided).
+- **`analyze_dependency_vulnerabilities`**: Scan dependencies for known CVEs and security vulnerabilities.
+  - `project_id`: Project identifier.
+- **`check_license_compliance`**: Analyze dependency licenses for compliance and compatibility.
+  - `project_id`: Project identifier.
 
 ## 🏗️ Roadmap
 

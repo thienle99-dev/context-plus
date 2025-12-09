@@ -51,4 +51,6 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.scanSecurityIssuesTool(), h.HandleScanSecurityIssues)
 	s.AddTool(h.detectHardcodedSecretsTool(), h.HandleDetectHardcodedSecrets)
 	s.AddTool(h.checkSQLInjectionTool(), h.HandleCheckSQLInjection)
+	s.AddTool(h.analyzeDependencyVulnerabilitiesTool(), h.HandleAnalyzeDependencyVulnerabilities)
+	s.AddTool(h.checkLicenseComplianceTool(), h.HandleCheckLicenseCompliance)
 }
