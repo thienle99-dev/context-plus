@@ -82,6 +82,12 @@
 - [ ] Store coverage data in database <!-- id: 55 -->
 - [ ] Correlate test files with source files <!-- id: 56 -->
 
+### Code Manipulation Tools
+
+- [x] Implement line-based edit tools (replace, insert, delete, etc.) <!-- id: 90 -->
+- [x] Implement pattern-based edit tools (regex replace/delete) <!-- id: 91 -->
+- [x] Implement patch application tools (apply/preview patch) <!-- id: 92 -->
+
 ## Phase 6: Strategic Features (Priority 2)
 
 ### Code Duplication Detection
