@@ -78,4 +78,9 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.getTestCoverageTool(), h.HandleGetTestCoverage)
 	s.AddTool(h.findUntestedFunctionsTool(), h.HandleFindUntestedFunctions)
 	s.AddTool(h.mapTestsToSourceTool(), h.HandleMapTestsToSource)
+
+	// Execution Tools
+	s.AddTool(h.runTestsTool(), h.HandleRunTests)
+	s.AddTool(h.runLinterTool(), h.HandleRunLinter)
+	s.AddTool(h.installDependenciesTool(), h.HandleInstallDependencies)
 }

@@ -18,7 +18,7 @@ type CodeChunk struct {
 	StartLine int
 	EndLine   int
 	Text      string
-	Vector    []float32 // Embedding vector
+	Vector    []float32 `json:"-"` // Embedding vector
 }
 
 type Symbol struct {

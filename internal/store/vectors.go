@@ -1,72 +1,89 @@
 package store
 
 import (
-	"encoding/json"
-	"math"
+	"bytes"
+	"encoding/binary"
 	"sort"
 )
 
-func (s *Store) SaveCodeEmbedding(chunkID int64, vector []float32) error {
-	data, err := json.Marshal(vector)
+type ScoredChunk struct {
+	CodeChunk
+	Score float32
+}
+
+func (s *Store) SearchCodeEmbeddings(queryVec []float32, limit int) ([]ScoredChunk, error) {
+	chunkVecs, err := s.GetAllChunkVectors()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	// Use INSERT OR REPLACE
-	_, err = s.db.Exec(`INSERT OR REPLACE INTO vec_code (chunk_id, vector) VALUES (?, ?)`, chunkID, data)
-	return err
+
+	type scoreItem struct {
+		id    int64
+		score float32
+	}
+	var scores []scoreItem
+
+	for id, v := range chunkVecs {
+		if len(v) != len(queryVec) {
+			continue
+		}
+		dot := float32(0)
+		for i, val := range v {
+			dot += val * queryVec[i]
+		}
+		// Assuming normalized vectors from OpenAI
+		scores = append(scores, scoreItem{id, dot})
+	}
+
+	sort.Slice(scores, func(i, j int) bool {
+		return scores[i].score > scores[j].score
+	})
+
+	if len(scores) > limit {
+		scores = scores[:limit]
+	}
+
+	var results []ScoredChunk
+	for _, item := range scores {
+		chunk, err := s.GetChunk(item.id)
+		if err == nil {
+			results = append(results, ScoredChunk{
+				CodeChunk: chunk,
+				Score:     item.score,
+			})
+		}
+	}
+	return results, nil
 }
 
-type VectorResult struct {
-	ChunkID int64
-	Score   float32
-}
-
-func (s *Store) SearchCodeEmbeddings(queryVec []float32, limit int) ([]VectorResult, error) {
+func (s *Store) GetAllChunkVectors() (map[int64][]float32, error) {
 	rows, err := s.db.Query(`SELECT chunk_id, vector FROM vec_code`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var candidates []VectorResult
-
+	results := make(map[int64][]float32)
 	for rows.Next() {
 		var id int64
-		var data []byte
-		if err := rows.Scan(&id, &data); err != nil {
+		var blob []byte
+		if err := rows.Scan(&id, &blob); err != nil {
 			return nil, err
 		}
-		var vec []float32
-		if err := json.Unmarshal(data, &vec); err != nil {
+
+		// Try binary decoding
+		floats := make([]float32, len(blob)/4)
+		if err := binary.Read(bytes.NewReader(blob), binary.LittleEndian, &floats); err != nil {
 			continue
 		}
-
-		score := cosineSimilarity(queryVec, vec)
-		candidates = append(candidates, VectorResult{ChunkID: id, Score: score})
+		results[id] = floats
 	}
-
-	sort.Slice(candidates, func(i, j int) bool {
-		return candidates[i].Score > candidates[j].Score
-	})
-
-	if len(candidates) > limit {
-		return candidates[:limit], nil
-	}
-	return candidates, nil
+	return results, nil
 }
 
-func cosineSimilarity(a, b []float32) float32 {
-	if len(a) != len(b) {
-		return 0
-	}
-	var dot, magA, magB float32
-	for i := 0; i < len(a); i++ {
-		dot += a[i] * b[i]
-		magA += a[i] * a[i]
-		magB += b[i] * b[i]
-	}
-	if magA == 0 || magB == 0 {
-		return 0
-	}
-	return dot / (float32(math.Sqrt(float64(magA))) * float32(math.Sqrt(float64(magB))))
+func (s *Store) GetChunk(id int64) (CodeChunk, error) {
+	row := s.db.QueryRow(`SELECT file_path, start_line, end_line, text FROM chunks WHERE id = ?`, id)
+	var c CodeChunk
+	err := row.Scan(&c.FilePath, &c.StartLine, &c.EndLine, &c.Text)
+	return c, err
 }

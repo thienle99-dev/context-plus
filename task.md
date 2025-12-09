@@ -159,6 +159,14 @@
 
 ### CI/CD Integration
 
+#### Local Execution
+
+- [x] Implement `run_tests` - Run project tests locally
+- [x] Implement `run_linter` - Run project linters
+- [x] Implement `install_dependencies` - Manage dependencies
+
+#### Pipeline Analysis
+
 - [ ] Implement `analyze_pr` - PR impact analysis <!-- id: 101 -->
 - [ ] Implement `check_breaking_changes` - API compatibility checks <!-- id: 102 -->
 - [ ] Implement `generate_release_notes` - Auto-generated changelogs <!-- id: 103 -->
@@ -216,13 +224,13 @@
 
 ### Core Enhancements
 
-- [ ] Configure embeddings fully (OpenAI, Cohere, or local models) <!-- id: 132 -->
+- [x] Configure embeddings fully (OpenAI, Cohere, or local models) <!-- id: 132 -->
 - [ ] Add API authentication (API key or JWT) <!-- id: 133 -->
 - [ ] Implement rate limiting on HTTP API <!-- id: 134 -->
-- [ ] Optimize incremental indexing with parallel processing <!-- id: 135 -->
-- [ ] Add indexing queue with priorities <!-- id: 136 -->
+- [x] Optimize incremental indexing with parallel processing <!-- id: 135 -->
+- [x] Add indexing queue with priorities <!-- id: 136 -->
 - [ ] Improve error handling and messages <!-- id: 137 -->
-- [ ] Add structured logging with levels <!-- id: 138 -->
+- [x] Add structured logging with levels <!-- id: 138 -->
 - [ ] Implement better error recovery <!-- id: 139 -->
 
 ## Innovation Ideas
