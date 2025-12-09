@@ -309,6 +309,37 @@ Once connected, the following tools are available to the AI assistant:
   - `project_id`: Project identifier.
   - `file_paths` (optional): List of file paths to estimate.
 
+**LSP Code Intelligence:**
+
+- **`get_diagnostics`**: Get real-time compiler errors and warnings (requires `gopls` / `tsserver`).
+  - `project_id`: Project identifier.
+  - `file_path`: File path to check.
+- **`get_hover_info`**: Get documentation and type info for symbol under cursor.
+  - `project_id`, `file_path`, `line`, `character`.
+- **`goto_definition_lsp`**: Precise jump to definition.
+  - `project_id`, `file_path`, `line`, `character`.
+- **`get_completions`**: Get context-aware code completions.
+  - `project_id`, `file_path`, `line`, `character`.
+
+**Memory & Context:**
+
+- **`store_memory`**: Save permanent key-value context.
+  - `key`, `value`, `category`.
+- **`retrieve_memory`**: Retrieve saved context.
+  - `key`.
+- **`log_decision`**: Record an architectural decision (ADR).
+  - `title`, `status`, `context`, `decision`, `consequences`.
+- **`get_decision_log`**: List all recorded decisions.
+
+**Local Execution:**
+
+- **`run_tests`**: Execute project tests.
+  - `project_id`, `dir_path` (optional).
+- **`run_linter`**: Run static analysis tools.
+  - `project_id`.
+- **`install_dependencies`**: Install project dependencies.
+  - `project_id`.
+
 ## 🏗️ Roadmap
 
 The project is evolving to include:
@@ -334,6 +365,9 @@ See `plan.md` for detailed architecture and future plans.
 | **Estimate cost**   | `estimate_token_cost`      | `{"project_id": "app"}`                                 |
 | **Compress**        | `compress_code`            | `{"file_path": "...", "compression_level": "moderate"}` |
 | **Summarize**       | `summarize_codebase`       | `{"project_id": "app"}`                                 |
+| **LSP Hover**       | `get_hover_info`           | `{"line": 10, "character": 5}`                          |
+| **Log Decision**    | `log_decision`             | `{"title": "Use SQLite", "status": "Accepted"}`         |
+| **Run Tests**       | `run_tests`                | `{"project_id": "app"}`                                 |
 
 ## 🎯 Key Benefits
 

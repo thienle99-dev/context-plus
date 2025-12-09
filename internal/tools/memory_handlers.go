@@ -1,0 +1,215 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"github.com/context-plus/server/internal/store"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+func (h *Handler) storeMemoryTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "store_memory",
+		Description: "Store a key-value memory",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"key":        map[string]interface{}{"type": "string"},
+				"value":      map[string]interface{}{"type": "string"},
+				"category":   map[string]interface{}{"type": "string"},
+			},
+			"required": []string{"project_id", "key", "value"},
+		},
+	}
+}
+
+func (h *Handler) HandleStoreMemory(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		Key       string `json:"key"`
+		Value     string `json:"value"`
+		Category  string `json:"category"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.Manager.GetProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := p.Store.SetMemory(args.Key, args.Value, args.Category); err != nil {
+		return nil, err
+	}
+
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "Memory stored."}}}, nil
+}
+
+func (h *Handler) retrieveMemoryTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "retrieve_memory",
+		Description: "Retrieve a memory by key",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"key":        map[string]interface{}{"type": "string"},
+			},
+			"required": []string{"project_id", "key"},
+		},
+	}
+}
+
+func (h *Handler) HandleRetrieveMemory(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		Key       string `json:"key"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.Manager.GetProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	m, err := p.Store.GetMemory(args.Key)
+	if err != nil {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "Memory not found."}}}, nil
+	}
+
+	out, _ := json.MarshalIndent(m, "", "  ")
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(out)}}}, nil
+}
+
+func (h *Handler) searchMemoryTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "search_memory",
+		Description: "Search memories",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"query":      map[string]interface{}{"type": "string"},
+			},
+			"required": []string{"project_id", "query"},
+		},
+	}
+}
+
+func (h *Handler) HandleSearchMemory(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		Query     string `json:"query"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.Manager.GetProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	res, err := p.Store.SearchMemory(args.Query)
+	if err != nil {
+		return nil, err
+	}
+
+	out, _ := json.MarshalIndent(res, "", "  ")
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(out)}}}, nil
+}
+
+func (h *Handler) logDecisionTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "log_decision",
+		Description: "Log an Architectural Decision Record (ADR)",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id":   map[string]interface{}{"type": "string"},
+				"title":        map[string]interface{}{"type": "string"},
+				"status":       map[string]interface{}{"type": "string", "description": "Proposed, Accepted, Rejected"},
+				"context":      map[string]interface{}{"type": "string"},
+				"decision":     map[string]interface{}{"type": "string"},
+				"consequences": map[string]interface{}{"type": "string"},
+			},
+			"required": []string{"project_id", "title", "status", "decision"},
+		},
+	}
+}
+
+func (h *Handler) HandleLogDecision(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID    string `json:"project_id"`
+		Title        string `json:"title"`
+		Status       string `json:"status"`
+		Context      string `json:"context"`
+		Decision     string `json:"decision"`
+		Consequences string `json:"consequences"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.Manager.GetProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	rec := store.DecisionRecord{
+		Title:        args.Title,
+		Status:       args.Status,
+		Context:      args.Context,
+		Decision:     args.Decision,
+		Consequences: args.Consequences,
+		Date:         time.Now().Unix(),
+	}
+
+	if err := p.Store.LogDecision(rec); err != nil {
+		return nil, err
+	}
+
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "Decision logged."}}}, nil
+}
+
+func (h *Handler) getDecisionLogTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "get_decision_log",
+		Description: "Get list of all ADRs",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+			},
+			"required": []string{"project_id"},
+		},
+	}
+}
+
+func (h *Handler) HandleGetDecisionLog(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.Manager.GetProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	res, err := p.Store.GetDecisions()
+	if err != nil {
+		return nil, err
+	}
+
+	out, _ := json.MarshalIndent(res, "", "  ")
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(out)}}}, nil
+}

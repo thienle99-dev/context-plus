@@ -88,4 +88,21 @@ CREATE TABLE IF NOT EXISTS file_coverage (
     updated_at INTEGER,
     FOREIGN KEY(file_path) REFERENCES files(path) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS memory_kv (
+    key TEXT PRIMARY KEY,
+    value TEXT,
+    category TEXT,
+    updated_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS decision_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT,
+    status TEXT,
+    date INTEGER,
+    context TEXT,
+    decision TEXT,
+    consequences TEXT
+);
 `

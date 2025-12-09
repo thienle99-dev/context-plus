@@ -87,4 +87,11 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.getHoverInfoTool(), h.HandleGetHoverInfo)
 	s.AddTool(h.gotoDefinitionLSPTool(), h.HandleGotoDefinitionLSP)
 	s.AddTool(h.getCompletionsTool(), h.HandleGetCompletions)
+
+	// Memory Tools
+	s.AddTool(h.storeMemoryTool(), h.HandleStoreMemory)
+	s.AddTool(h.retrieveMemoryTool(), h.HandleRetrieveMemory)
+	s.AddTool(h.searchMemoryTool(), h.HandleSearchMemory)
+	s.AddTool(h.logDecisionTool(), h.HandleLogDecision)
+	s.AddTool(h.getDecisionLogTool(), h.HandleGetDecisionLog)
 }

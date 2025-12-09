@@ -164,8 +164,8 @@
 
 ### Long-term Memory & Context
 
-- [ ] Implement Decision Log (ADR - Architectural Decision Records) <!-- id: 147 -->
-- [ ] Implement persistent memory for user preferences & context <!-- id: 148 -->
+- [x] Implement Decision Log (ADR - Architectural Decision Records) <!-- id: 147 -->
+- [x] Implement persistent memory for user preferences & context <!-- id: 148 -->
 
 ### CI/CD Integration
 
