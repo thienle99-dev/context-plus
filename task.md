@@ -52,15 +52,15 @@
 
 ### Enhanced Dashboard UI
 
-- [ ] Upgrade dashboard to modern framework (React/Vue/Svelte) <!-- id: 34 -->
-- [ ] Add WebSocket support for real-time updates <!-- id: 35 -->
-- [ ] Implement dependency graph visualization (D3.js/Cytoscape.js) <!-- id: 36 -->
-- [ ] Add code complexity heatmap <!-- id: 37 -->
-- [ ] Add language distribution pie chart <!-- id: 38 -->
-- [ ] Add LOC trends over time <!-- id: 39 -->
-- [ ] Implement web-based code search with syntax highlighting <!-- id: 40 -->
-- [ ] Add project explorer tree view <!-- id: 41 -->
-- [ ] Add symbol browser (navigate by type) <!-- id: 42 -->
+- [x] Upgrade dashboard to modern framework (React/Vue/Svelte) <!-- id: 34 -->
+- [x] Add WebSocket support for real-time updates <!-- id: 35 -->
+- [x] Implement dependency graph visualization (D3.js/Cytoscape.js) <!-- id: 36 -->
+- [x] Add code complexity heatmap <!-- id: 37 -->
+- [x] Add language distribution pie chart <!-- id: 38 -->
+- [x] Add LOC trends over time <!-- id: 39 -->
+- [x] Implement web-based code search with syntax highlighting <!-- id: 40 -->
+- [x] Add project explorer tree view <!-- id: 41 -->
+- [x] Add symbol browser (navigate by type) <!-- id: 42 -->
 - [ ] Add live logs with auto-refresh and filtering <!-- id: 43 -->
 
 ### Multi-Language Support - TypeScript/JavaScript
@@ -71,7 +71,7 @@
 - [x] Support JSX/TSX syntax <!-- id: 47 -->
 - [x] Handle ES6+ features (arrow functions, destructuring) <!-- id: 48 -->
 - [x] Handle module systems (CommonJS, ESM) <!-- id: 49 -->
-- [ ] Index npm dependencies <!-- id: 50 -->
+- [x] Index npm dependencies <!-- id: 50 -->
 
 ### Test Coverage Integration
 

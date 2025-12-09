@@ -217,6 +217,10 @@ func (i *Indexer) indexSymbols(relPath string, content []byte) error {
 		p = parser.NewJavaScriptParser()
 	case ".jsx":
 		p = parser.NewJSXParser()
+	case ".json":
+		if filepath.Base(relPath) == "package.json" {
+			p = parser.NewNPMParser()
+		}
 	}
 
 	if p == nil {

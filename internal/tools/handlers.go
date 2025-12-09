@@ -59,4 +59,17 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.getRelevantContextTool(), h.HandleGetRelevantContext)
 	s.AddTool(h.compressCodeTool(), h.HandleCompressCode)
 	s.AddTool(h.estimateTokenCostTool(), h.HandleEstimateTokenCost)
+
+	// Code Editing Tools
+	s.AddTool(h.replaceLinesCodeTool(), h.HandleReplaceLinesCode)
+	s.AddTool(h.insertLinesBeforeTool(), h.HandleInsertLinesBefore)
+	s.AddTool(h.insertLinesAfterTool(), h.HandleInsertLinesAfter)
+	s.AddTool(h.deleteLinesTool(), h.HandleDeleteLines)
+	s.AddTool(h.replaceLineMatchingPatternTool(), h.HandleReplaceLineMatchingPattern)
+	s.AddTool(h.deleteLinesMatchingPatternTool(), h.HandleDeleteLinesMatchingPattern)
+	s.AddTool(h.appendLinesTool(), h.HandleAppendLines)
+	s.AddTool(h.prependLinesTool(), h.HandlePrependLines)
+	s.AddTool(h.surroundLinesWithBlockTool(), h.HandleSurroundLinesWithBlock)
+	s.AddTool(h.applyPatchTool(), h.HandleApplyPatch)
+	s.AddTool(h.previewPatchTool(), h.HandlePreviewPatch)
 }

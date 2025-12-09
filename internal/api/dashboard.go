@@ -6,373 +6,653 @@ const dashboardHTML = `<!DOCTYPE html>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Context Plus Dashboard</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <!-- Highlight.js -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/go.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/typescript.min.js"></script>
+    
     <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #ec4899;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --text: #1e293b;
+            --text-light: #64748b;
+            --border: #e2e8f0;
+            --code-bg: #282c34;
+        }
+        
         * { margin: 0; padding: 0; box-sizing: border-box; }
+        
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
         }
-        .container { max-width: 1400px; margin: 0 auto; }
-        header {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(10px);
-            padding: 30px;
-            border-radius: 20px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-            margin-bottom: 30px;
+
+        /* App Layout */
+        #app {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
         }
-        h1 { color: #667eea; font-size: 2.5em; margin-bottom: 10px; }
-        .subtitle { color: #666; font-size: 1.1em; }
-        .status-bar { display: flex; gap: 15px; margin-top: 20px; flex-wrap: wrap; }
-        .status-item {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 10px 20px;
-            border-radius: 10px;
-            font-size: 0.9em;
+
+        /* Navbar */
+        .navbar {
+            background: var(--surface);
+            height: 60px;
+            border-bottom: 1px solid var(--border);
             display: flex;
             align-items: center;
-            gap: 8px;
+            justify-content: space-between;
+            padding: 0 20px;
+            flex-shrink: 0;
+            z-index: 10;
         }
-        .status-dot {
-            width: 8px;
-            height: 8px;
-            background: #4ade80;
+
+        .brand {
+            font-size: 1.25em;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-items { display: flex; gap: 20px; }
+        
+        .nav-item {
+            cursor: pointer;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-weight: 500;
+            color: var(--text-light);
+            transition: all 0.2s;
+        }
+        
+        .nav-item:hover, .nav-item.active {
+            background: #e0e7ff;
+            color: var(--primary);
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
             border-radius: 50%;
-            animation: pulse 2s infinite;
+            background: var(--text-light);
         }
-        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .status-indicator.connected { background: #10b981; }
+
+        /* Main Container */
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Sidebar (Explorer/Search) */
+        .sidebar {
+            width: 350px;
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        .sidebar-header {
+            padding: 15px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-family: inherit;
+        }
+        .search-box:focus { outline: 1px solid var(--primary); border-color: var(--primary); }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px 0;
+        }
+
+        /* Tree View */
+        .tree-node {
+            font-size: 0.9em;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .tree-content {
+            padding: 4px 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .tree-content:hover { background: #f1f5f9; }
+        .tree-content.selected { background: #e0e7ff; color: var(--primary); }
+
+        .tree-indent { margin-left: 14px; border-left: 1px solid #f1f5f9; }
+
+        .icon { opacity: 0.7; font-size: 1.1em; }
+
+        /* Content Area (Dashboard/Code) */
+        .content-area {
+            flex: 1;
+            background: var(--bg);
+            overflow-y: auto;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Dashboard Grid */
+        .dashboard-view { padding: 30px; }
+
         .grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            grid-template-columns: repeat(12, 1fr);
             gap: 20px;
             margin-bottom: 20px;
         }
+
+        .col-3 { grid-column: span 3; }
+        .col-4 { grid-column: span 4; }
+        .col-6 { grid-column: span 6; }
+        .col-8 { grid-column: span 8; }
+        .col-12 { grid-column: span 12; }
+
         .card {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(10px);
-            border-radius: 20px;
-            padding: 25px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            background: var(--surface);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.03);
+            border: 1px solid var(--border);
         }
-        .card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15);
-        }
-        .card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
-        }
-        .card-title { font-size: 1.3em; color: #333; font-weight: 600; }
-        .card-icon { font-size: 1.5em; }
-        .metric {
-            font-size: 3em;
-            font-weight: 700;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        .metric-label { color: #666; font-size: 0.9em; margin-top: 5px; }
-        .log-container, .list-container {
-            max-height: 400px;
-            overflow-y: auto;
-            background: #f8f9fa;
-            border-radius: 10px;
-            padding: 15px;
-        }
-        .log-entry {
-            padding: 10px;
-            margin-bottom: 8px;
-            border-radius: 8px;
-            font-family: 'Courier New', monospace;
-            font-size: 0.85em;
-            border-left: 3px solid #667eea;
-            background: white;
-        }
-        .log-entry.INFO { border-left-color: #3b82f6; }
-        .log-entry.WARN { border-left-color: #f59e0b; }
-        .log-entry.ERROR { border-left-color: #ef4444; }
-        .log-time { color: #666; font-size: 0.9em; }
-        .log-level {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-weight: 600;
-            font-size: 0.85em;
-            margin: 0 8px;
-        }
-        .log-level.INFO { background: #dbeafe; color: #1e40af; }
-        .log-level.WARN { background: #fef3c7; color: #92400e; }
-        .log-level.ERROR { background: #fee2e2; color: #991b1b; }
-        .language-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px; }
-        .language-tag, .tool-item, .project-item {
-            padding: 8px 15px;
-            border-radius: 20px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            font-size: 0.85em;
-            font-weight: 500;
-        }
-        .tool-item, .project-item {
-            background: white;
-            color: #667eea;
-            border: 2px solid #667eea;
-            margin-bottom: 8px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-        .tool-item:hover, .project-item:hover {
-            background: #667eea;
-            color: white;
-        }
-        .tool-desc {
-            font-size: 0.8em;
-            opacity: 0.8;
-        }
-        .refresh-btn {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 10px;
-            cursor: pointer;
-            font-size: 0.9em;
-            font-weight: 600;
-            transition: transform 0.2s ease;
-        }
-        .refresh-btn:hover { transform: scale(1.05); }
-        .refresh-btn:active { transform: scale(0.95); }
-        .input-group { display: flex; gap: 10px; margin-bottom: 20px; }
-        input {
+
+        .metric-val { font-size: 2.5em; font-weight: 700; color: var(--text); line-height: 1.1; }
+        .metric-label { font-size: 0.9em; color: var(--text-light); margin-top: 5px; }
+
+        /* Code Viewer */
+        .code-view {
             flex: 1;
-            padding: 12px;
-            border: 2px solid #e5e7eb;
-            border-radius: 10px;
+            background: var(--code-bg);
+            color: #abb2bf;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .file-tabs {
+            background: #21252b;
+            display: flex;
+            overflow-x: auto;
+        }
+        
+        .file-tab {
+            padding: 10px 20px;
+            background: #21252b;
+            color: #9da5b4;
+            cursor: pointer;
+            border-right: 1px solid #181a1f;
+            display: flex;
+            align-items: center;
+            gap: 8px;
             font-size: 0.9em;
-            transition: border-color 0.3s ease;
+            max-width: 200px;
         }
-        input:focus { outline: none; border-color: #667eea; }
-        .error-message {
-            background: #fee2e2;
-            color: #991b1b;
-            padding: 15px;
-            border-radius: 10px;
-            margin-bottom: 20px;
+        
+        .file-tab.active { background: var(--code-bg); color: #fff; border-top: 2px solid var(--primary); }
+        .file-tab:hover { color: #fff; background: #2c313a; }
+        .tab-close { opacity: 0; font-size: 0.9em; border-radius: 50%; padding: 2px; }
+        .file-tab:hover .tab-close { opacity: 1; }
+        .tab-close:hover { background: rgba(255,255,255,0.2); }
+
+        .code-scroller { flex: 1; overflow: auto; padding: 20px; font-family: 'JetBrains Mono', monospace; font-size: 14px; }
+        
+        /* Loading Overlay */
+        .loading {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255,255,255,0.8);
+            display: flex; align-items: center; justify-content: center; z-index: 50;
         }
+
+        /* Search Results in Sidebar */
+        .search-result {
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+        }
+        .search-result:hover { background: #f8fafc; }
+        .res-path { font-weight: 600; font-size: 0.9em; margin-bottom: 4px; color: var(--primary); }
+        .res-ctx { font-size: 0.85em; color: var(--text-light); }
+        .res-match { background: #fef08a; padding: 0 2px; }
+
+        [v-cloak] { display: none; }
     </style>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>🚀 Context Plus Dashboard</h1>
-            <p class="subtitle">Real-time monitoring and data visualization</p>
-            <div class="status-bar">
-                <div class="status-item">
-                    <span class="status-dot"></span>
-                    <span id="api-status">API Connected</span>
-                </div>
-                <div class="status-item">
-                    <span>Version: <strong>0.1.0</strong></span>
-                </div>
+    <div id="app" v-cloak>
+        <div class="navbar">
+            <div class="brand">
+                <span>Context Plus</span>
+                <span style="font-size: 0.8em; opacity: 0.6; font-weight: 400;">v0.2</span>
             </div>
-        </header>
-        <div class="input-group">
-            <input type="text" id="project-id" placeholder="Enter Project ID (e.g., myapp)" value="">
-            <button class="refresh-btn" onclick="loadAllData()">🔄 Refresh Data</button>
-        </div>
-        <div id="error-container"></div>
-        <div class="grid">
-            <div class="card">
-                <div class="card-header">
-                    <span class="card-title">📁 Total Files</span>
-                    <span class="card-icon">📊</span>
-                </div>
-                <div class="metric" id="total-files">-</div>
-                <div class="metric-label">Indexed files</div>
+            <div class="nav-items">
+                <div class="nav-item" :class="{active: view === 'dashboard'}" @click="view = 'dashboard'">Dashboard</div>
+                <div class="nav-item" :class="{active: view === 'code'}" @click="view = 'code'">Code</div>
             </div>
-            <div class="card">
-                <div class="card-header">
-                    <span class="card-title">📝 Lines of Code</span>
-                    <span class="card-icon">💻</span>
-                </div>
-                <div class="metric" id="total-loc">-</div>
-                <div class="metric-label">Total LOC</div>
-            </div>
-            <div class="card">
-                <div class="card-header">
-                    <span class="card-title">🎯 Complexity</span>
-                    <span class="card-icon">📈</span>
-                </div>
-                <div class="metric" id="avg-complexity">-</div>
-                <div class="metric-label">Average complexity</div>
+            <div class="nav-items" style="gap: 10px;">
+                <input v-model="projectId" @keyup.enter="loadProject" placeholder="Project ID" class="search-box" style="width: 150px;">
+                <button @click="loadProject" style="background: none; border: none; cursor: pointer;">🔄</button>
+                <div class="status-indicator" :class="{connected: connected}" :title="connected ? 'Connected' : 'Disconnected'"></div>
             </div>
         </div>
-        <div class="grid">
-            <div class="card">
-                <div class="card-header">
-                    <span class="card-title">🔧 Available Tools</span>
-                    <button class="refresh-btn" onclick="loadTools()">Refresh</button>
+
+        <div class="main-container">
+            <!-- Sidebar -->
+            <div class="sidebar" v-if="view === 'code'">
+                <div class="sidebar-header">
+                    <input v-model="searchQuery" @input="handleSearch" placeholder="Search files & symbols..." class="search-box">
                 </div>
-                <div class="list-container" id="tools"></div>
+                <div class="sidebar-content">
+                    <div v-if="searchQuery" style="padding: 10px;">
+                        <div v-if="isSearching" style="text-align: center; color: #666;">Searching...</div>
+                        <div v-else-if="searchResults.length === 0" style="text-align: center; color: #666;">No results</div>
+                        <div v-else class="search-results">
+                            <div v-for="res in searchResults" class="search-result" @click="openFile(res.path)">
+                                <div class="res-path">{{ formatPath(res.path) }}</div>
+                                <div class="res-ctx">{{ res.type }} • Line {{ res.line || 1 }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- File Tree -->
+                    <div v-else style="padding-top: 5px;">
+                        <file-tree-node v-for="node in fileTree" :key="node.path" :node="node" :level="0" @open="openFile"></file-tree-node>
+                        <div v-if="fileTree.length === 0 && !loading" style="text-align: center; color: #999; padding: 20px;">No files indexed</div>
+                    </div>
+                </div>
             </div>
-            <div class="card">
-                <div class="card-header">
-                    <span class="card-title">📦 Projects</span>
-                    <button class="refresh-btn" onclick="loadProjects()">Refresh</button>
+
+            <!-- Content -->
+            <div class="content-area">
+                <div v-if="loading" class="loading"><div>Loading properties...</div></div>
+
+                <!-- Dashboard View -->
+                <div v-if="view === 'dashboard'" class="dashboard-view">
+                    <div class="grid">
+                        <div class="card col-3">
+                            <div class="metric-val">{{ metrics.total_files || 0 }}</div>
+                            <div class="metric-label">Indexed Files</div>
+                        </div>
+                        <div class="card col-3">
+                            <div class="metric-val">{{ formatNumber(metrics.total_loc) }}</div>
+                            <div class="metric-label">Lines of Code</div>
+                        </div>
+                        <div class="card col-3">
+                            <div class="metric-val">{{ (metrics.average_complexity || 0).toFixed(1) }}</div>
+                            <div class="metric-label">Avg. Complexity</div>
+                        </div>
+                        <div class="card col-3">
+                            <div class="metric-val">{{ Object.keys(metrics.languages || {}).length }}</div>
+                            <div class="metric-label">Languages</div>
+                        </div>
+                    </div>
+
+                    <div class="grid">
+                        <div class="card col-8">
+                            <h3 style="margin-bottom: 15px;">Dependency Graph</h3>
+                            <div id="dependency-graph" style="width: 100%; height: 400px;"></div>
+                        </div>
+                        <div class="card col-4">
+                            <h3 style="margin-bottom: 15px;">Language Distribution</h3>
+                            <div style="height: 300px;"><canvas id="langChart"></canvas></div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid">
+                        <div class="card col-12">
+                             <h3 style="margin-bottom: 15px;">Complexity Heatmap</h3>
+                             <div id="heatmap-container" style="max-height: 250px; overflow-y: auto;"></div>
+                        </div>
+                    </div>
                 </div>
-                <div class="list-container" id="projects"></div>
-            </div>
-        </div>
-        <div class="grid">
-            <div class="card">
-                <div class="card-header">
-                    <span class="card-title">🌐 Languages</span>
-                    <button class="refresh-btn" onclick="loadMetrics()">Refresh</button>
+
+                <!-- Code View -->
+                <div v-if="view === 'code'" class="code-view">
+                    <div class="file-tabs" v-if="openFiles.length > 0">
+                        <div v-for="file in openFiles" 
+                             class="file-tab" 
+                             :class="{active: activeFile === file.path}"
+                             @click="activeFile = file.path">
+                            <span>{{ getFileName(file.path) }}</span>
+                            <span class="tab-close" @click.stop="closeFile(file.path)">×</span>
+                        </div>
+                    </div>
+                    <div class="code-scroller" v-if="activeFileContent">
+                        <pre><code ref="codeBlock" class="hljs">{{ activeFileContent }}</code></pre>
+                    </div>
+                    <div v-else style="display: flex; align-items: center; justify-content: center; height: 100%; color: #5c6370;">
+                        Select a file to view code
+                    </div>
                 </div>
-                <div class="language-bar" id="languages"></div>
-            </div>
-            <div class="card">
-                <div class="card-header">
-                    <span class="card-title">📋 Recent Logs</span>
-                    <button class="refresh-btn" onclick="loadLogs()">Refresh</button>
-                </div>
-                <div class="log-container" id="logs"></div>
             </div>
         </div>
     </div>
+
+    <!-- File Tree Component Template -->
+    <template id="file-tree-node-template">
+        <div class="tree-node">
+            <div class="tree-content" @click="handleClick" :class="{selected: isSelected}">
+                <span class="tree-indent" :style="{width: (level * 10) + 'px'}"></span>
+                <span class="icon">{{ node.children ? (isOpen ? '📂' : '📁') : '📄' }}</span>
+                <span>{{ node.name }}</span>
+            </div>
+            <div v-if="node.children && isOpen">
+                <file-tree-node v-for="child in node.children" :key="child.path" :node="child" :level="level + 1" @open="$emit('open', $event)"></file-tree-node>
+            </div>
+        </div>
+    </template>
+
     <script>
-        const API_BASE = window.location.origin;
-        async function checkHealth() {
-            try {
-                const response = await fetch(API_BASE + '/health');
-                const data = await response.json();
-                document.getElementById('api-status').textContent = 'API Connected ✓';
-                return true;
-            } catch (error) {
-                document.getElementById('api-status').textContent = 'API Disconnected ✗';
-                showError('Cannot connect to API server');
-                return false;
+        const { createApp, ref, onMounted, computed, watch, nextTick } = Vue;
+
+        // Tree Component
+        const FileTreeNode = {
+            template: '#file-tree-node-template',
+            props: ['node', 'level'],
+            emits: ['open'],
+            setup(props, { emit }) {
+                const isOpen = ref(false);
+                const isSelected = ref(false); // Simplified selection state
+
+                const handleClick = () => {
+                    if (props.node.children) {
+                        isOpen.value = !isOpen.value;
+                    } else {
+                        emit('open', props.node.path);
+                    }
+                };
+
+                return { isOpen, isSelected, handleClick };
             }
-        }
-        async function loadTools() {
-            try {
-                const response = await fetch(API_BASE + '/api/tools');
-                if (!response.ok) throw new Error('Failed to load tools');
-                const data = await response.json();
-                const toolsDiv = document.getElementById('tools');
-                toolsDiv.innerHTML = '';
-                if (data.tools && data.tools.length > 0) {
-                    data.tools.forEach(tool => {
+        };
+
+        createApp({
+            components: { FileTreeNode },
+            setup() {
+                const view = ref('dashboard');
+                const projectId = ref('context-plus');
+                const loading = ref(false);
+                const connected = ref(false);
+                const metrics = ref({});
+                const logs = ref([]);
+                
+                // Code Browser State
+                const rawFiles = ref([]);
+                const fileTree = computed(() => buildFileTree(rawFiles.value));
+                const openFiles = ref([]);
+                const activeFile = ref(null);
+                const searchQuery = ref('');
+                const searchResults = ref([]);
+                const isSearching = ref(false);
+
+                // Derived State
+                const activeFileContent = computed(() => {
+                    const f = openFiles.value.find(f => f.path === activeFile.value);
+                    return f ? f.content : null;
+                });
+
+                // Helpers
+                const getFileName = (path) => path.split(/[\\\\/]/).pop();
+                const formatPath = (path) => path.length > 40 ? '...'+path.slice(-37) : path;
+                const formatNumber = (n) => (n||0).toLocaleString();
+
+                // Actions
+                const loadProject = async () => {
+                    loading.value = true;
+                    // Reset
+                    metrics.value = {};
+                    rawFiles.value = [];
+                    
+                    await Promise.all([fetchMetrics(), fetchFiles()]);
+                    if(view.value === 'dashboard') {
+                        renderDependencyGraph();
+                        renderHeatmap();
+                    }
+                    loading.value = false;
+                };
+
+                const fetchMetrics = async () => {
+                    try {
+                        const res = await fetch('/api/metrics?project_id=' + projectId.value);
+                        if(res.ok) {
+                            metrics.value = await res.json();
+                            renderCharts();
+                        }
+                    } catch(e) {}
+                };
+
+                const fetchFiles = async () => {
+                    try {
+                        const res = await fetch('/api/files?project_id=' + projectId.value);
+                        if(res.ok) {
+                            const data = await res.json();
+                            rawFiles.value = data.files || [];
+                        }
+                    } catch(e) {}
+                };
+
+                const openFile = async (path) => {
+                    // Check if already open
+                    const existing = openFiles.value.find(f => f.path === path);
+                    if (existing) {
+                        activeFile.value = path;
+                        view.value = 'code';
+                        return;
+                    }
+
+                    loading.value = true;
+                    try {
+                        const res = await fetch('/api/files/content?project_id=' + projectId.value + '&path=' + encodeURIComponent(path));
+                        if (res.ok) {
+                            const data = await res.json();
+                            openFiles.value.push({ path, content: data.content });
+                            activeFile.value = path;
+                            view.value = 'code'; // Switch view
+                        }
+                    } catch(e) { console.error(e); }
+                    loading.value = false;
+                };
+
+                const closeFile = (path) => {
+                    const idx = openFiles.value.findIndex(f => f.path === path);
+                    if (idx > -1) {
+                        openFiles.value.splice(idx, 1);
+                        if (activeFile.value === path) {
+                            activeFile.value = openFiles.value.length ? openFiles.value[openFiles.value.length-1].path : null;
+                        }
+                    }
+                };
+
+                let searchTimeout;
+                const handleSearch = () => {
+                    if (!searchQuery.value) { searchResults.value = []; return; }
+                    isSearching.value = true;
+                    clearTimeout(searchTimeout);
+                    searchTimeout = setTimeout(async () => {
+                        try {
+                            const res = await fetch('/api/search?project_id=' + projectId.value + '&q=' + encodeURIComponent(searchQuery.value));
+                            if (res.ok) {
+                                const data = await res.json();
+                                searchResults.value = data.results || [];
+                            }
+                        } catch(e) {}
+                        isSearching.value = false;
+                    }, 300);
+                };
+
+                // Charts & Visualizations
+                const renderCharts = () => {
+                     // Same chart logic as before, just updated ID references if needed
+                     const ctx = document.getElementById('langChart');
+                     if(ctx && metrics.value.languages) {
+                         // Destroy old if exists or reuse? For simplicity, we assume Vue re-mounts clean
+                         // Ideally we store chart instance in a ref
+                         new Chart(ctx, {
+                            type: 'doughnut',
+                            data: {
+                                labels: Object.keys(metrics.value.languages),
+                                datasets: [{
+                                    data: Object.values(metrics.value.languages),
+                                    backgroundColor: ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#8b5cf6'],
+                                    borderWidth: 0
+                                }]
+                            },
+                            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+                        });
+                     }
+                };
+                
+                const renderDependencyGraph = async () => {
+                    // Similar D3 logic as before...
+                    // (Omitted for brevity, but essentially fetching /api/graph and using D3)
+                    // Copy-paste the logic from previous step, ensuring #dependency-graph exists
+                     try {
+                        const res = await fetch('/api/graph?project_id=' + projectId.value);
+                        if (!res.ok) return;
+                        const graphData = await res.json();
+                        if (!graphData.nodes || !graphData.nodes.length) {
+                             d3.select("#dependency-graph").html('<div style="text-align: center; padding-top: 150px; color: #666;">No dependency data available</div>');
+                             return;
+                        }
+                        const width = document.getElementById('dependency-graph').clientWidth;
+                        const height = 400;
+                        d3.select("#dependency-graph").html("");
+                        const svg = d3.select("#dependency-graph").append("svg").attr("width", width).attr("height", height);
+                        const nodes = graphData.nodes.map(d => ({...d}));
+                        const links = graphData.links.map(d => ({...d}));
+                        const simulation = d3.forceSimulation(nodes)
+                            .force("link", d3.forceLink(links).id(d => d.id).distance(100))
+                            .force("charge", d3.forceManyBody().strength(-200))
+                            .force("center", d3.forceCenter(width / 2, height / 2));
+                        const link = svg.append("g").attr("stroke", "#999").attr("stroke-opacity", 0.6).selectAll("line").data(links).join("line").attr("stroke-width", d => Math.sqrt(d.value));
+                        const node = svg.append("g").attr("stroke", "#fff").attr("stroke-width", 1.5).selectAll("g").data(nodes).join("g");
+                        node.append("circle").attr("r", 5).attr("fill", d => d.type === 'external' ? '#ec4899' : '#6366f1');
+                        node.append("title").text(d => d.id);
+                        simulation.on("tick", () => {
+                            link.attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+                            node.attr("transform", d => "translate(" + d.x + "," + d.y + ")");
+                        });
+                    } catch (e) {}
+                };
+
+                const renderHeatmap = () => {
+                    // Logic from previous step...
+                    if(!rawFiles.value.length) return;
+                    const files = rawFiles.value.filter(f => f.complexity > 0).sort((a,b) => b.complexity - a.complexity).slice(0, 50);
+                    const container = document.getElementById('heatmap-container');
+                    if(!container) return;
+                    container.innerHTML = '';
+                    const list = document.createElement('div');
+                    list.style.display = 'flex'; list.style.flexDirection = 'column'; list.style.gap = '8px';
+                    const maxComplexity = files[0].complexity;
+                    files.forEach(file => {
+                        const intensity = Math.min(file.complexity / 20, 1);
+                        const color = "rgba(239, 68, 68, " + (0.1 + intensity * 0.9) + ")";
                         const item = document.createElement('div');
-                        item.className = 'tool-item';
-                        item.innerHTML = '<div><strong>' + tool.name + '</strong><div class="tool-desc">' + tool.description + '</div></div>';
-                        toolsDiv.appendChild(item);
+                        item.style.display = 'flex'; item.style.alignItems = 'center'; item.style.gap = '10px'; item.style.fontSize = '0.9em';
+                        item.innerHTML = '<div style="width: 40px; text-align: right; font-weight: bold; color: ' + (intensity > 0.5 ? '#ef4444' : '#666') + '">' + file.complexity + '</div>' + 
+                                         '<div style="flex: 1; height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden;"><div style="width: ' + (file.complexity / maxComplexity * 100) + '%; height: 100%; background: ' + color + '"></div></div>' + 
+                                         '<div style="width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="' + file.path + '">' + file.path.split(/[\\\\/]/).pop() + '</div>';
+                        list.appendChild(item);
                     });
-                } else {
-                    toolsDiv.innerHTML = '<div style="text-align: center; color: #666;">No tools available</div>';
-                }
-            } catch (error) {
-                console.error('Failed to load tools:', error);
-            }
-        }
-        async function loadProjects() {
-            try {
-                const response = await fetch(API_BASE + '/api/projects');
-                if (!response.ok) throw new Error('Failed to load projects');
-                const data = await response.json();
-                const projectsDiv = document.getElementById('projects');
-                projectsDiv.innerHTML = '';
-                if (data.projects && data.projects.length > 0) {
-                    data.projects.forEach(project => {
-                        const item = document.createElement('div');
-                        item.className = 'project-item';
-                        item.textContent = project;
-                        item.onclick = () => {
-                            document.getElementById('project-id').value = project;
-                            loadAllData();
-                        };
-                        projectsDiv.appendChild(item);
+                    container.appendChild(list);
+                };
+
+                // Watchers
+                watch(activeFileContent, () => {
+                    nextTick(() => {
+                        document.querySelectorAll('pre code').forEach((block) => {
+                            hljs.highlightElement(block);
+                        });
                     });
-                } else {
-                    projectsDiv.innerHTML = '<div style="text-align: center; color: #666;">No projects indexed</div>';
-                }
-            } catch (error) {
-                console.error('Failed to load projects:', error);
+                });
+                
+                watch(view, (newVal) => {
+                    if(newVal === 'dashboard') {
+                        nextTick(() => { renderCharts(); renderDependencyGraph(); renderHeatmap(); });
+                    }
+                });
+
+                // Init
+                onMounted(() => {
+                    // WS setup...
+                    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                    const ws = new WebSocket(protocol + '//' + window.location.host + '/ws');
+                    ws.onopen = () => connected.value = true;
+                    ws.onclose = () => connected.value = false;
+                    
+                    // URL params
+                    const params = new URLSearchParams(window.location.search);
+                    if (params.get('project')) projectId.value = params.get('project');
+                    loadProject();
+                });
+
+                return {
+                    view, projectId, loading, connected, metrics,
+                    loadProject, formatNumber,
+                    // Code Browser
+                    fileTree, openFiles, activeFile, activeFileContent, openFile, closeFile, getFileName,
+                    // Search
+                    searchQuery, searchResults, isSearching, handleSearch, formatPath
+                };
             }
-        }
-        async function loadMetrics() {
-            const projectId = document.getElementById('project-id').value.trim();
-            if (!projectId) { showError('Please enter a Project ID'); return; }
-            clearError();
-            try {
-                const response = await fetch(API_BASE + '/api/metrics?project_id=' + projectId);
-                if (!response.ok) throw new Error('HTTP ' + response.status);
-                const data = await response.json();
-                document.getElementById('total-files').textContent = data.total_files || 0;
-                document.getElementById('total-loc').textContent = (data.total_loc || 0).toLocaleString();
-                document.getElementById('avg-complexity').textContent = (data.average_complexity || 0).toFixed(1);
-                const languagesDiv = document.getElementById('languages');
-                languagesDiv.innerHTML = '';
-                if (data.languages) {
-                    Object.entries(data.languages).forEach(([lang, count]) => {
-                        const tag = document.createElement('div');
-                        tag.className = 'language-tag';
-                        tag.textContent = lang + ': ' + count;
-                        languagesDiv.appendChild(tag);
-                    });
-                }
-            } catch (error) {
-                showError('Failed to load metrics: ' + error.message);
-            }
-        }
-        async function loadLogs() {
-            try {
-                const response = await fetch(API_BASE + '/api/logs?limit=20');
-                if (!response.ok) throw new Error('Failed to load logs');
-                const data = await response.json();
-                const logsDiv = document.getElementById('logs');
-                logsDiv.innerHTML = '';
-                if (data.logs && data.logs.length > 0) {
-                    data.logs.reverse().forEach(log => {
-                        const entry = document.createElement('div');
-                        entry.className = 'log-entry ' + log.level;
-                        const time = new Date(log.timestamp).toLocaleTimeString();
-                        entry.innerHTML = '<span class="log-time">' + time + '</span>' +
-                            '<span class="log-level ' + log.level + '">' + log.level + '</span>' +
-                            '<span>' + log.message + '</span>';
-                        logsDiv.appendChild(entry);
-                    });
-                } else {
-                    logsDiv.innerHTML = '<div style="text-align: center; color: #666;">No logs available</div>';
-                }
-            } catch (error) {
-                console.error('Failed to load logs:', error);
-            }
-        }
-        function loadAllData() { loadMetrics(); loadLogs(); }
-        function showError(message) {
-            document.getElementById('error-container').innerHTML = '<div class="error-message">⚠️ ' + message + '</div>';
-        }
-        function clearError() { document.getElementById('error-container').innerHTML = ''; }
-        setInterval(loadLogs, 5000);
-        checkHealth();
-        loadLogs();
-        loadTools();
-        loadProjects();
-        const urlParams = new URLSearchParams(window.location.search);
-        const projectId = urlParams.get('project');
-        if (projectId) {
-            document.getElementById('project-id').value = projectId;
-            loadAllData();
+        }).mount('#app');
+
+        // Utils
+        function buildFileTree(files) {
+            const root = { children: [] };
+            files.forEach(file => {
+                const parts = file.path.split(/[\\\\/]/); // Handle both separators
+                let current = root;
+                parts.forEach((part, i) => {
+                    const isFile = i === parts.length - 1;
+                    let node = current.children.find(c => c.name === part);
+                    if (!node) {
+                        node = { name: part, path: parts.slice(0, i+1).join('/'), children: isFile ? null : [] };
+                        current.children.push(node);
+                    }
+                    current = node;
+                });
+            });
+            return root.children;
         }
     </script>
 </body>

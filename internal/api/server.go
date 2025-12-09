@@ -5,23 +5,28 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/context-plus/server/internal/analysis"
 	"github.com/context-plus/server/internal/core/workspace"
+	"github.com/context-plus/server/internal/fs"
 	"github.com/context-plus/server/internal/logger"
 )
 
 type Server struct {
 	manager *workspace.Manager
 	port    int
+	hub     *Hub
 }
 
 func NewServer(manager *workspace.Manager, port int) *Server {
 	return &Server{
 		manager: manager,
 		port:    port,
+		hub:     NewHub(),
 	}
 }
 
@@ -30,10 +35,15 @@ func (s *Server) GetPort() int {
 }
 
 func (s *Server) Start() error {
+	go s.hub.Run()
+
 	mux := http.NewServeMux()
 
 	// Serve dashboard UI
 	mux.HandleFunc("/", s.handleDashboard)
+
+	// WebSocket
+	mux.HandleFunc("/ws", s.handleWebSocket)
 
 	// Health check
 	mux.HandleFunc("/health", s.handleHealth)
@@ -55,6 +65,9 @@ func (s *Server) Start() error {
 
 	// Stats
 	mux.HandleFunc("/api/stats", s.handleStats)
+
+	// Graph
+	mux.HandleFunc("/api/graph", s.handleGraph)
 
 	// Search
 	mux.HandleFunc("/api/search", s.handleSearch)
@@ -385,5 +398,127 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		"mode":    mode,
 		"count":   len(results),
 		"results": results,
+	})
+}
+
+func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
+	serveWs(s.hub, w, r)
+}
+
+func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
+	projectID := r.URL.Query().Get("project_id")
+	if projectID == "" {
+		http.Error(w, "project_id required", http.StatusBadRequest)
+		return
+	}
+
+	project, err := s.manager.GetProject(projectID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+
+	builder := analysis.NewGraphBuilder(project.Store)
+	graph, err := builder.GetImportGraph("")
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Transform for D3.js
+	type Node struct {
+		ID    string `json:"id"`
+		Label string `json:"label"`
+		Type  string `json:"type"`
+		Loc   int    `json:"loc,omitempty"`
+	}
+	type Link struct {
+		Source string `json:"source"`
+		Target string `json:"target"`
+		Value  int    `json:"value"`
+	}
+
+	var nodes []Node
+	var links []Link
+	seenNodes := make(map[string]bool)
+
+	// Add nodes from graph
+	for path := range graph.Nodes {
+		label := path
+		if idx := strings.LastIndex(path, "/"); idx != -1 {
+			label = path[idx+1:]
+		} else if idx := strings.LastIndex(path, "\\"); idx != -1 {
+			label = path[idx+1:]
+		}
+
+		nodes = append(nodes, Node{
+			ID:    path,
+			Label: label,
+			Type:  "file",
+		})
+		seenNodes[path] = true
+	}
+
+	// Add edges
+	for _, edge := range graph.Edges {
+		// Ensure target node exists (might be an external import)
+		if !seenNodes[edge.To] {
+			label := edge.To
+			if idx := strings.LastIndex(edge.To, "/"); idx != -1 {
+				label = edge.To[idx+1:]
+			}
+			nodes = append(nodes, Node{
+				ID:    edge.To,
+				Label: label,
+				Type:  "external",
+			})
+			seenNodes[edge.To] = true
+		}
+
+		links = append(links, Link{
+			Source: edge.From,
+			Target: edge.To,
+			Value:  1,
+		})
+	}
+
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"nodes": nodes,
+		"links": links,
+	})
+}
+
+func (s *Server) handleFileContent(w http.ResponseWriter, r *http.Request) {
+	projectID := r.URL.Query().Get("project_id")
+	filePath := r.URL.Query().Get("path")
+
+	if projectID == "" || filePath == "" {
+		http.Error(w, "project_id and path required", http.StatusBadRequest)
+		return
+	}
+
+	project, err := s.manager.GetProject(projectID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+
+	// Normalize and validate path
+	absPath, err := fs.NormalizePath(project.RootPath, filePath)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Read file content
+	content, err := os.ReadFile(absPath)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"file_path": filePath,
+		"content":   string(content),
 	})
 }
