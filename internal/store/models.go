@@ -18,6 +18,7 @@ type CodeChunk struct {
 	StartLine int
 	EndLine   int
 	Text      string
+	Vector    []float32 // Embedding vector
 }
 
 type Symbol struct {

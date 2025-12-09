@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -354,9 +355,57 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	var results []map[string]interface{}
 
 	if mode == "semantic" {
-		// Semantic search (placeholder - would need embedder)
-		results = []map[string]interface{}{
-			{"message": "Semantic search not yet configured"},
+		qVec, err := project.Indexer.Embed(query)
+		if err != nil {
+			http.Error(w, fmt.Sprintf("Embedding failed: %v", err), http.StatusInternalServerError)
+			return
+		}
+
+		chunkVecs, err := project.Store.GetAllChunkVectors()
+		if err != nil {
+			http.Error(w, fmt.Sprintf("Failed to fetch vectors: %v", err), http.StatusInternalServerError)
+			return
+		}
+
+		type sc struct {
+			ID    int64
+			Score float32
+		}
+		var scores []sc
+
+		for id, v := range chunkVecs {
+			// Cosine similarity (assuming normalized vectors)
+			if len(v) != len(qVec) {
+				continue
+			}
+			dot := float32(0)
+			for i, val := range v {
+				dot += val * qVec[i]
+			}
+			scores = append(scores, sc{id, dot})
+		}
+
+		sort.Slice(scores, func(i, j int) bool {
+			return scores[i].Score > scores[j].Score // Descending
+		})
+
+		top := scores
+		if len(top) > 20 {
+			top = top[:20]
+		}
+
+		for _, item := range top {
+			chunk, err := project.Store.GetChunk(item.ID)
+			if err == nil {
+				results = append(results, map[string]interface{}{
+					"type":       "chunk",
+					"file_path":  chunk.FilePath,
+					"start_line": chunk.StartLine,
+					"end_line":   chunk.EndLine,
+					"score":      item.Score,
+					"text":       chunk.Text,
+				})
+			}
 		}
 	} else {
 		// Text search

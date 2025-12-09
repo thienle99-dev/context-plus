@@ -1,7 +1,9 @@
 package store
 
 import (
+	"bytes"
 	"database/sql"
+	"encoding/binary"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -130,9 +132,32 @@ func (s *Store) ReplaceChunks(path string, chunks []CodeChunk) error {
 	}
 	defer stmt.Close()
 
+	vecStmt, err := tx.Prepare(`INSERT INTO vec_code (chunk_id, vector) VALUES (?, ?)`)
+	if err != nil {
+		return err
+	}
+	defer vecStmt.Close()
+
 	for _, c := range chunks {
-		if _, err := stmt.Exec(path, c.StartLine, c.EndLine, c.Text); err != nil {
+		res, err := stmt.Exec(path, c.StartLine, c.EndLine, c.Text)
+		if err != nil {
 			return err
+		}
+
+		if len(c.Vector) > 0 {
+			id, err := res.LastInsertId()
+			if err != nil {
+				return err
+			}
+
+			buf := new(bytes.Buffer)
+			if err := binary.Write(buf, binary.LittleEndian, c.Vector); err != nil {
+				return err
+			}
+
+			if _, err := vecStmt.Exec(id, buf.Bytes()); err != nil {
+				return err
+			}
 		}
 	}
 

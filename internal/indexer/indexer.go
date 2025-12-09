@@ -3,13 +3,15 @@ package indexer
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/context-plus/server/internal/embeddings"
 	"github.com/context-plus/server/internal/fs"
 	"github.com/context-plus/server/internal/parser"
 	"github.com/context-plus/server/internal/store"
@@ -18,25 +20,63 @@ import (
 type Indexer struct {
 	store    *store.Store
 	rootPath string
+	embedder embeddings.Embedder
+	logger   *slog.Logger
+
+	jobs chan string
+	quit chan struct{}
+	wg   sync.WaitGroup
 }
 
-func NewIndexer(s *store.Store, root string) *Indexer {
-	return &Indexer{
+func NewIndexer(s *store.Store, root string, embedder embeddings.Embedder) *Indexer {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	ix := &Indexer{
 		store:    s,
 		rootPath: root,
+		embedder: embedder,
+		logger:   logger,
+		jobs:     make(chan string, 1000),
+		quit:     make(chan struct{}),
+	}
+	ix.StartWorkers(4)
+	return ix
+}
+
+func (i *Indexer) StartWorkers(count int) {
+	for n := 0; n < count; n++ {
+		i.wg.Add(1)
+		go i.worker()
 	}
 }
 
-// InitIndex rebuilds the index from scratch if force is true.
+func (i *Indexer) worker() {
+	defer i.wg.Done()
+	for {
+		select {
+		case path := <-i.jobs:
+			if err := i.indexFile(path); err != nil {
+				i.logger.Error("Failed to index file", "path", path, "error", err)
+			}
+		case <-i.quit:
+			return
+		}
+	}
+}
+
+func (i *Indexer) Close() {
+	close(i.quit)
+	i.wg.Wait()
+}
+
+// InitIndex walks and enqueues all files. Returns number of files ENQUEUED.
 func (i *Indexer) InitIndex(force bool) (int, int64, error) {
 	start := time.Now()
-	// TODO: Handle force (delete all) - for now assuming incremental or empty DB handled by store upserts.
-	// In a real Init with force=true, we might truncate tables.
-
 	count := 0
+
 	err := filepath.WalkDir(i.rootPath, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
-			return err
+			i.logger.Error("Walk error", "path", path, "error", err)
+			return nil
 		}
 		if d.IsDir() {
 			if shouldIgnoreDir(d.Name()) {
@@ -48,11 +88,7 @@ func (i *Indexer) InitIndex(force bool) (int, int64, error) {
 			return nil
 		}
 
-		// Process file
-		if err := i.indexFile(path); err != nil {
-			fmt.Printf("Error indexing %s: %v\n", path, err)
-			return nil // Continue
-		}
+		i.jobs <- path
 		count++
 		return nil
 	})
@@ -60,12 +96,8 @@ func (i *Indexer) InitIndex(force bool) (int, int64, error) {
 	return count, time.Since(start).Milliseconds(), err
 }
 
-// RefreshIndex walks the directory to update modified files and detects deleted files.
+// RefreshIndex checks for changes.
 func (i *Indexer) RefreshIndex() (int, int, int, error) {
-	// 1. Update/Add existing files
-	// InitIndex already does "if hash same -> skip", so we can reuse it for the walk.
-	// But we need to track what we visited to detect deletions.
-
 	knownFiles, err := i.store.ListFiles()
 	if err != nil {
 		return 0, 0, 0, err
@@ -76,13 +108,11 @@ func (i *Indexer) RefreshIndex() (int, int, int, error) {
 	}
 
 	visited := make(map[string]bool)
-
 	added := 0
-	updated := 0
 
 	err = filepath.WalkDir(i.rootPath, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
-			return err
+			return nil
 		}
 		if d.IsDir() {
 			if shouldIgnoreDir(d.Name()) {
@@ -99,44 +129,36 @@ func (i *Indexer) RefreshIndex() (int, int, int, error) {
 
 		if !knownMap[relPath] {
 			added++
+			i.jobs <- path
 		} else {
-			// potentially updated, we'll see if hash changes in indexFile
-			// optimization: we could check modtime here before reading file
+			// Enqueue for hash check in worker to be safe and simple
+			i.jobs <- path
 		}
-
-		// indexFile checks hash and only updates if changed
-		if err := i.indexFile(path); err != nil {
-			return nil
-		}
-		// logic for counting 'updated' is tricky inside indexFile without return,
-		// but for now we trust the store ops.
 		return nil
 	})
 
-	if err != nil {
-		return 0, 0, 0, err
-	}
-
-	// 2. Detect deleted
 	deleted := 0
 	for path := range knownMap {
 		if !visited[path] {
 			if err := i.store.DeleteFile(path); err != nil {
-				return 0, 0, 0, err
+				i.logger.Error("Failed to delete file", "path", path, "error", err)
 			}
 			deleted++
 		}
 	}
 
-	return added, updated, deleted, nil
+	return added, 0, deleted, err
 }
 
-// UpdateFile indexes a single file (for watcher)
 func (i *Indexer) UpdateFile(absPath string) error {
-	return i.indexFile(absPath)
+	select {
+	case i.jobs <- absPath:
+	default:
+		i.logger.Warn("Indexer queue full, dropping update", "path", absPath)
+	}
+	return nil
 }
 
-// RemoveFile removes a file from the index (for watcher)
 func (i *Indexer) RemoveFile(absPath string) error {
 	relPath, err := fs.RelPath(i.rootPath, absPath)
 	if err != nil {
@@ -146,7 +168,6 @@ func (i *Indexer) RemoveFile(absPath string) error {
 }
 
 func (i *Indexer) indexFile(absPath string) error {
-	// Calculate hash
 	hash, size, err := getFileHash(absPath)
 	if err != nil {
 		return err
@@ -154,25 +175,40 @@ func (i *Indexer) indexFile(absPath string) error {
 
 	relPath, _ := fs.RelPath(i.rootPath, absPath)
 
-	// Check if changed
 	existing, found, err := i.store.GetFile(relPath)
 	if err != nil {
 		return err
 	}
 	if found && existing.Hash == hash {
-		return nil // No change
+		return nil
 	}
 
-	// Read content
 	content, err := os.ReadFile(absPath)
 	if err != nil {
 		return err
 	}
 
-	// Chunking
 	chunks := i.chunkFile(relPath, string(content))
 
-	// Update DB
+	// Embeddings
+	var texts []string
+	for _, c := range chunks {
+		texts = append(texts, c.Text)
+	}
+
+	// Only embed if we have a real embedder.
+	// We can check type or just rely on error?
+	// EmbedBatch returns error if not configured.
+	vectors, err := i.embedder.EmbedBatch(texts)
+	if err == nil && len(vectors) == len(chunks) {
+		for idx, v := range vectors {
+			chunks[idx].Vector = v
+		}
+	} else if err != nil {
+		// Log debug/warn but don't fail indexing
+		// i.logger.Debug("Embedding skipped/failed", "path", relPath, "error", err)
+	}
+
 	meta := store.FileMeta{
 		Path:     relPath,
 		Hash:     hash,
@@ -185,18 +221,14 @@ func (i *Indexer) indexFile(absPath string) error {
 	if err := i.store.UpsertFile(meta); err != nil {
 		return err
 	}
+
+	// ReplaceChunks also stores vectors now
 	if err := i.store.ReplaceChunks(relPath, chunks); err != nil {
 		return err
 	}
 
-	if err := i.store.ReplaceChunks(relPath, chunks); err != nil {
-		return err
-	}
-
-	// Index Symbols
 	if err := i.indexSymbols(relPath, content); err != nil {
-		fmt.Printf("Symbol indexing failed for %s: %v\n", relPath, err)
-		// Non-fatal, continue
+		i.logger.Warn("Symbol indexing failed", "path", relPath, "error", err)
 	}
 
 	return nil
@@ -268,7 +300,7 @@ func (i *Indexer) indexSymbols(relPath string, content []byte) error {
 			Kind:           ref.Kind,
 		})
 		if err != nil {
-			fmt.Printf("Failed to insert reference: %v\n", err)
+			// i.logger.Warn("Failed to insert reference", "error", err)
 		}
 	}
 
@@ -288,6 +320,8 @@ func (i *Indexer) chunkFile(relPath, content string) []store.CodeChunk {
 		}
 
 		chunkText := strings.Join(lines[start:end], "\n")
+		// Add line numbers to context? Optionally.
+
 		chunks = append(chunks, store.CodeChunk{
 			FilePath:  relPath,
 			StartLine: start + 1,
@@ -326,7 +360,6 @@ func shouldIgnoreDir(name string) bool {
 
 func shouldIndexFile(name string) bool {
 	ext := filepath.Ext(name)
-	// Add more extensions
 	valid := map[string]bool{
 		".go": true, ".ts": true, ".tsx": true, ".js": true, ".jsx": true, ".py": true, ".md": true, ".json": true, ".yaml": true, ".yml": true,
 	}
@@ -335,4 +368,8 @@ func shouldIndexFile(name string) bool {
 
 func detectLanguage(path string) string {
 	return strings.TrimPrefix(filepath.Ext(path), ".")
+}
+
+func (i *Indexer) Embed(text string) ([]float32, error) {
+	return i.embedder.Embed(text)
 }

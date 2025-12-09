@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/context-plus/server/internal/embeddings"
 	"github.com/context-plus/server/internal/indexer"
 	"github.com/context-plus/server/internal/store"
 	"github.com/context-plus/server/internal/watcher"
@@ -70,7 +71,15 @@ func (m *Manager) InitProject(rootPath, projectID string) (*Project, error) {
 		return nil, err
 	}
 
-	idx := indexer.NewIndexer(s, absRoot)
+	apiKey := os.Getenv("OPENAI_API_KEY")
+	var embedder embeddings.Embedder
+	if apiKey != "" {
+		embedder = embeddings.NewOpenAIEmbedder(apiKey)
+	} else {
+		embedder = &embeddings.NoOpEmbedder{}
+	}
+
+	idx := indexer.NewIndexer(s, absRoot, embedder)
 
 	w, err := watcher.NewWatcher(idx, absRoot)
 	if err != nil {
