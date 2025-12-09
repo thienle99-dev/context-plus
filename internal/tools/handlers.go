@@ -72,4 +72,10 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.surroundLinesWithBlockTool(), h.HandleSurroundLinesWithBlock)
 	s.AddTool(h.applyPatchTool(), h.HandleApplyPatch)
 	s.AddTool(h.previewPatchTool(), h.HandlePreviewPatch)
+
+	// Coverage Tools
+	s.AddTool(h.importCoverageReportTool(), h.HandleImportCoverageReport)
+	s.AddTool(h.getTestCoverageTool(), h.HandleGetTestCoverage)
+	s.AddTool(h.findUntestedFunctionsTool(), h.HandleFindUntestedFunctions)
+	s.AddTool(h.mapTestsToSourceTool(), h.HandleMapTestsToSource)
 }

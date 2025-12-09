@@ -80,4 +80,12 @@ CREATE INDEX IF NOT EXISTS idx_symbols_name_kind ON symbols(name, kind);
 CREATE INDEX IF NOT EXISTS idx_references_target ON symbol_references(target_symbol_id);
 CREATE INDEX IF NOT EXISTS idx_references_source ON symbol_references(source_symbol_id);
 CREATE INDEX IF NOT EXISTS idx_references_kind ON symbol_references(kind);
+
+CREATE TABLE IF NOT EXISTS file_coverage (
+    file_path TEXT PRIMARY KEY,
+    percent REAL,
+    uncovered_ranges TEXT,
+    updated_at INTEGER,
+    FOREIGN KEY(file_path) REFERENCES files(path) ON DELETE CASCADE
+);
 `

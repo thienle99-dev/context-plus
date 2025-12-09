@@ -75,12 +75,12 @@
 
 ### Test Coverage Integration
 
-- [ ] Implement `get_test_coverage` - Show coverage per file/package <!-- id: 51 -->
-- [ ] Implement `find_untested_functions` - Identify functions without tests <!-- id: 52 -->
-- [ ] Implement `map_tests_to_source` - Link test files to source files <!-- id: 53 -->
-- [ ] Parse Go test coverage reports (`go test -cover`) <!-- id: 54 -->
-- [ ] Store coverage data in database <!-- id: 55 -->
-- [ ] Correlate test files with source files <!-- id: 56 -->
+- [x] Implement `get_test_coverage` - Show coverage per file/package <!-- id: 51 -->
+- [x] Implement `find_untested_functions` - Identify functions without tests <!-- id: 52 -->
+- [x] Implement `map_tests_to_source` - Link test files to source files <!-- id: 53 -->
+- [x] Parse Go test coverage reports (`go test -cover`) <!-- id: 54 -->
+- [x] Store coverage data in database <!-- id: 55 -->
+- [x] Correlate test files with source files <!-- id: 56 -->
 
 ### Code Manipulation Tools
 

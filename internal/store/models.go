@@ -63,3 +63,10 @@ type ReferenceWithContext struct {
 	SourceSymbol Symbol
 	TargetSymbol Symbol
 }
+
+type FileCoverage struct {
+	FilePath        string
+	Percent         float64
+	UncoveredRanges string // e.g. "10-20,35-40"
+	UpdatedAt       int64
+}
