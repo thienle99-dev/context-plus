@@ -204,8 +204,19 @@ func (i *Indexer) indexFile(absPath string) error {
 
 func (i *Indexer) indexSymbols(relPath string, content []byte) error {
 	var p parser.LanguageParser
-	if strings.HasSuffix(relPath, ".go") {
+
+	ext := filepath.Ext(relPath)
+	switch ext {
+	case ".go":
 		p = parser.NewGoParser()
+	case ".ts":
+		p = parser.NewTypeScriptParser()
+	case ".tsx":
+		p = parser.NewTSXParser()
+	case ".js":
+		p = parser.NewJavaScriptParser()
+	case ".jsx":
+		p = parser.NewJSXParser()
 	}
 
 	if p == nil {

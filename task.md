@@ -65,12 +65,12 @@
 
 ### Multi-Language Support - TypeScript/JavaScript
 
-- [ ] Integrate TypeScript parser (tree-sitter-typescript) <!-- id: 44 -->
-- [ ] Create TypeScript-specific AST visitor <!-- id: 45 -->
-- [ ] Extract symbols (functions, classes, interfaces, types) <!-- id: 46 -->
-- [ ] Support JSX/TSX syntax <!-- id: 47 -->
-- [ ] Handle ES6+ features (arrow functions, destructuring) <!-- id: 48 -->
-- [ ] Handle module systems (CommonJS, ESM) <!-- id: 49 -->
+- [x] Integrate TypeScript parser (tree-sitter-typescript) <!-- id: 44 -->
+- [x] Create TypeScript-specific AST visitor <!-- id: 45 -->
+- [x] Extract symbols (functions, classes, interfaces, types) <!-- id: 46 -->
+- [x] Support JSX/TSX syntax <!-- id: 47 -->
+- [x] Handle ES6+ features (arrow functions, destructuring) <!-- id: 48 -->
+- [x] Handle module systems (CommonJS, ESM) <!-- id: 49 -->
 - [ ] Index npm dependencies <!-- id: 50 -->
 
 ### Test Coverage Integration

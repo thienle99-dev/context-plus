@@ -4,16 +4,24 @@ Context Plus is an advanced **Project Intelligence Engine** built as a Model Con
 
 ## 🚀 Features
 
-- **Project Indexing**: Efficiently indexes your project files and content into a local SQLite database.
-- **Full Text Search**: Perform fast semantic/text searches across your codebase.
-- **File Management**: List and read files with secure project context.
-- **Workspace Management**: Supports managing multiple projects.
+- **Multi-Language Support**: Deep code analysis for Go, TypeScript, JavaScript, JSX, and TSX
+- **Project Indexing**: Efficiently indexes your project files and content into a local SQLite database
+- **Symbol Navigation**: Jump to definitions, find references, and explore type hierarchies
+- **Full Text Search**: Perform fast semantic/text searches across your codebase
+- **Code Intelligence**: Call graphs, architecture mapping, and code metrics
+- **File Management**: List and read files with secure project context
+- **Workspace Management**: Supports managing multiple projects
 
 ## 🛠️ Installation
 
 ### Prerequisites
 
 - Go 1.24 or later
+- **C Compiler** (required for tree-sitter):
+  - **Windows**: MinGW-w64 or GCC
+  - **macOS**: Xcode Command Line Tools
+  - **Linux**: GCC (usually pre-installed)
+- **CGO**: Must be enabled (default on most systems)
 
 ### Build
 
@@ -22,9 +30,18 @@ Clone the repository and build the server:
 ```bash
 git clone https://github.com/context-plus/server.git
 cd context-plus
-# On Windows, build explicitly with the .exe extension
-go build -o context-plus.exe ./cmd/server
+
+# Ensure CGO is enabled (usually default)
+set CGO_ENABLED=1  # Windows
+export CGO_ENABLED=1  # macOS/Linux
+
+# Build (first build may take longer due to C compilation)
+go build -o context-plus.exe ./cmd/server  # Windows
+go build -o context-plus ./cmd/server      # macOS/Linux
 ```
+
+> [!NOTE]
+> The first build will take longer as it compiles tree-sitter C libraries for TypeScript/JavaScript parsing.
 
 ## 📖 Usage
 
