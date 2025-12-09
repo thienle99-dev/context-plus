@@ -28,6 +28,13 @@
 - Read specific file → `read_file` or `read_file_symbols`
 - Optimized context → `get_relevant_context` + query
 
+### LSP Intelligence (High Precision)
+
+- Quick Info → `get_hover_info`
+- Exact Definition → `goto_definition_lsp`
+- Real-time Errors → `get_diagnostics`
+- Auto-complete → `get_completions`
+
 ### Security Analysis
 
 - Vulnerabilities → `scan_security_issues`
@@ -56,6 +63,19 @@
 - Blame → `get_file_blame`
 - Ownership → `track_code_ownership`
 - Commit impact → `get_commit_impact`
+
+### Memory & Decisions
+
+- Store Fact → `store_memory`
+- Recall Fact → `retrieve_memory`
+- Log Decision → `log_decision` (ADR)
+- View History → `get_decision_log`
+
+### CI/CD & Execution
+
+- Run Tests → `run_tests`
+- Lint Code → `run_linter`
+- Install Deps → `install_dependencies`
 
 ## Best Practices
 
@@ -92,6 +112,16 @@
 2. get_clone_groups
 3. suggest_refactoring
 4. get_dependency_impact (before changes)
+
+### Pattern: Precision Coding
+
+```
+1. get_relevant_context (Understand)
+2. goto_definition_lsp (Verify locations)
+3. [Edit Code]
+4. get_diagnostics (Verify correctness)
+5. run_tests (Verify logic)
+```
 ```
 
 ## DON'Ts
