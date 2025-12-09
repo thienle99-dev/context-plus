@@ -38,4 +38,8 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.detectCircularDependenciesTool(), h.HandleDetectCircularDependencies)
 	s.AddTool(h.analyzeUnusedImportsTool(), h.HandleAnalyzeUnusedImports)
 	s.AddTool(h.getDependencyImpactTool(), h.HandleGetDependencyImpact)
+
+	s.AddTool(h.findSimilarCodeTool(), h.HandleFindSimilarCode)
+	s.AddTool(h.getCloneGroupsTool(), h.HandleGetCloneGroups)
+	s.AddTool(h.suggestRefactoringTool(), h.HandleSuggestRefactoring)
 }

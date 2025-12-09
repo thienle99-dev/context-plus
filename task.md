@@ -86,12 +86,12 @@
 
 ### Code Duplication Detection
 
-- [ ] Implement `find_similar_code` - Detect code duplication <!-- id: 57 -->
-- [ ] Implement `get_clone_groups` - Group similar code blocks <!-- id: 58 -->
-- [ ] Implement `suggest_refactoring` - Recommend extraction opportunities <!-- id: 59 -->
-- [ ] Implement AST-based similarity detection <!-- id: 60 -->
-- [ ] Use token-based or tree-based comparison <!-- id: 61 -->
-- [ ] Calculate similarity scores <!-- id: 62 -->
+- [x] Implement `find_similar_code` - Detect code duplication <!-- id: 57 -->
+- [x] Implement `get_clone_groups` - Group similar code blocks <!-- id: 58 -->
+- [x] Implement `suggest_refactoring` - Recommend extraction opportunities <!-- id: 59 -->
+- [x] Implement AST-based similarity detection <!-- id: 60 -->
+- [x] Use token-based or tree-based comparison <!-- id: 61 -->
+- [x] Calculate similarity scores <!-- id: 62 -->
 
 ### AI-Powered Code Summarization
 

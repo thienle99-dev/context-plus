@@ -147,6 +147,21 @@ Once connected, the following tools are available to the AI assistant:
   - `project_id`: Project identifier.
   - `limit` (optional): Number of changelog entries.
 
+**Code Quality:**
+
+- **`find_similar_code`**: Detect code duplication by finding similar code blocks.
+  - `project_id`: Project identifier.
+  - `file_path`: File path to check for duplicates.
+  - `min_similarity` (optional): Minimum similarity threshold (0.0-1.0, default: 0.8).
+- **`get_clone_groups`**: Group similar code blocks across the project to identify duplication patterns.
+  - `project_id`: Project identifier.
+  - `min_clone_size` (optional): Minimum lines for a code block (default: 5).
+  - `min_similarity` (optional): Minimum similarity threshold (0.0-1.0, default: 0.9).
+- **`suggest_refactoring`**: Recommend refactoring opportunities based on code duplication analysis.
+  - `project_id`: Project identifier.
+  - `min_clone_size` (optional): Minimum lines for a code block (default: 5).
+  - `min_similarity` (optional): Minimum similarity threshold (0.0-1.0, default: 0.9).
+
 ## 🏗️ Roadmap
 
 The project is evolving to include:
