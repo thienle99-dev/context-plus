@@ -84,4 +84,7 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.runLinterTool(), h.HandleRunLinter)
 	s.AddTool(h.installDependenciesTool(), h.HandleInstallDependencies)
 	s.AddTool(h.getDiagnosticsTool(), h.HandleGetDiagnostics)
+	s.AddTool(h.getHoverInfoTool(), h.HandleGetHoverInfo)
+	s.AddTool(h.gotoDefinitionLSPTool(), h.HandleGotoDefinitionLSP)
+	s.AddTool(h.getCompletionsTool(), h.HandleGetCompletions)
 }

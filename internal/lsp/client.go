@@ -236,3 +236,77 @@ func (c *Client) GetDiagnostics(uri string) []Diagnostic {
 	}
 	return nil
 }
+
+func (c *Client) Hover(uri string, line, char int) (*Hover, error) {
+	params := TextDocumentPositionParams{
+		TextDocument: TextDocumentIdentifier{URI: uri},
+		Position:     Position{Line: line, Character: char},
+	}
+	res, err := c.Call("textDocument/hover", params)
+	if err != nil {
+		return nil, err
+	}
+
+	if string(res) == "null" {
+		return nil, nil
+	}
+
+	var h Hover
+	if err := json.Unmarshal(res, &h); err != nil {
+		return nil, err
+	}
+	return &h, nil
+}
+
+func (c *Client) Definition(uri string, line, char int) ([]Location, error) {
+	params := TextDocumentPositionParams{
+		TextDocument: TextDocumentIdentifier{URI: uri},
+		Position:     Position{Line: line, Character: char},
+	}
+	res, err := c.Call("textDocument/definition", params)
+	if err != nil {
+		return nil, err
+	}
+
+	if string(res) == "null" {
+		return nil, nil
+	}
+
+	var locs []Location
+	// Try array first
+	if err := json.Unmarshal(res, &locs); err == nil {
+		return locs, nil
+	}
+	// Try single
+	var loc Location
+	if err := json.Unmarshal(res, &loc); err == nil {
+		return []Location{loc}, nil
+	}
+	return nil, fmt.Errorf("invalid definition result")
+}
+
+func (c *Client) Completion(uri string, line, char int) (*CompletionList, error) {
+	params := CompletionParams{
+		TextDocumentPositionParams: TextDocumentPositionParams{
+			TextDocument: TextDocumentIdentifier{URI: uri},
+			Position:     Position{Line: line, Character: char},
+		},
+	}
+	res, err := c.Call("textDocument/completion", params)
+	if err != nil {
+		return nil, err
+	}
+
+	// Result: CompletionList or []CompletionItem
+	var list CompletionList
+	if err := json.Unmarshal(res, &list); err == nil {
+		return &list, nil
+	}
+
+	var items []CompletionItem
+	if err := json.Unmarshal(res, &items); err == nil {
+		return &CompletionList{Items: items}, nil
+	}
+
+	return nil, fmt.Errorf("invalid completion result")
+}

@@ -153,9 +153,9 @@
 - [x] Design LSP client architecture (connect to gopls/tsserver) <!-- id: 95 -->
 - [x] Implement LSP protocol handshake & synchronization <!-- id: 96 -->
 - [x] Implement `get_diagnostics` via LSP (Real-time errors) <!-- id: 97 -->
-- [ ] Implement `get_hover_info` (Types/Docs) <!-- id: 98 -->
-- [ ] Implement `goto_definition_lsp` (High precision) <!-- id: 99 -->
-- [ ] Implement `get_completions` (Auto-complete) <!-- id: 100 -->
+- [x] Implement `get_hover_info` (Types/Docs) <!-- id: 98 -->
+- [x] Implement `goto_definition_lsp` (High precision) <!-- id: 99 -->
+- [x] Implement `get_completions` (Auto-complete) <!-- id: 100 -->
 
 ### Advanced Refactoring
 

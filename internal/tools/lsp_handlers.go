@@ -92,3 +92,191 @@ func (h *Handler) HandleGetDiagnostics(ctx context.Context, req *mcp.CallToolReq
 		},
 	}, nil
 }
+
+func (h *Handler) getHoverInfoTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "get_hover_info",
+		Description: "Get hover information (types, docs) from LSP",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"file_path":  map[string]interface{}{"type": "string"},
+				"line":       map[string]interface{}{"type": "integer"},
+				"character":  map[string]interface{}{"type": "integer"},
+			},
+			"required": []string{"project_id", "file_path", "line", "character"},
+		},
+	}
+}
+
+func (h *Handler) HandleGetHoverInfo(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		FilePath  string `json:"file_path"`
+		Line      int    `json:"line"`
+		Character int    `json:"character"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.Manager.GetProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	lang, err := getCodeLanguage(args.FilePath)
+	if err != nil {
+		return nil, err
+	}
+
+	client, err := p.LSP.GetClient(lang)
+	if err != nil {
+		return nil, err
+	}
+
+	res, err := client.Hover(fileToURI(args.FilePath), args.Line, args.Character)
+	if err != nil {
+		return nil, err
+	}
+
+	if res == nil {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "No info"}}}, nil
+	}
+
+	out, _ := json.MarshalIndent(res, "", "  ")
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(out)}}}, nil
+}
+
+func (h *Handler) gotoDefinitionLSPTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "goto_definition_lsp",
+		Description: "Go to definition using LSP",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"file_path":  map[string]interface{}{"type": "string"},
+				"line":       map[string]interface{}{"type": "integer"},
+				"character":  map[string]interface{}{"type": "integer"},
+			},
+			"required": []string{"project_id", "file_path", "line", "character"},
+		},
+	}
+}
+
+func (h *Handler) HandleGotoDefinitionLSP(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		FilePath  string `json:"file_path"`
+		Line      int    `json:"line"`
+		Character int    `json:"character"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.Manager.GetProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	lang, err := getCodeLanguage(args.FilePath)
+	if err != nil {
+		return nil, err
+	}
+	client, err := p.LSP.GetClient(lang)
+	if err != nil {
+		return nil, err
+	}
+
+	res, err := client.Definition(fileToURI(args.FilePath), args.Line, args.Character)
+	if err != nil {
+		return nil, err
+	}
+
+	out, _ := json.MarshalIndent(res, "", "  ")
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(out)}}}, nil
+}
+
+func (h *Handler) getCompletionsTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "get_completions",
+		Description: "Get code completions",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"file_path":  map[string]interface{}{"type": "string"},
+				"line":       map[string]interface{}{"type": "integer"},
+				"character":  map[string]interface{}{"type": "integer"},
+			},
+			"required": []string{"project_id", "file_path", "line", "character"},
+		},
+	}
+}
+
+func (h *Handler) HandleGetCompletions(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		FilePath  string `json:"file_path"`
+		Line      int    `json:"line"`
+		Character int    `json:"character"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.Manager.GetProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	lang, err := getCodeLanguage(args.FilePath)
+	if err != nil {
+		return nil, err
+	}
+	client, err := p.LSP.GetClient(lang)
+	if err != nil {
+		return nil, err
+	}
+
+	res, err := client.Completion(fileToURI(args.FilePath), args.Line, args.Character)
+	if err != nil {
+		return nil, err
+	}
+
+	// Limit items to avoid flooding context
+	if len(res.Items) > 50 {
+		res.Items = res.Items[:50]
+		res.IsIncomplete = true
+	}
+
+	out, _ := json.MarshalIndent(res, "", "  ")
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(out)}}}, nil
+}
+
+func getCodeLanguage(path string) (string, error) {
+	ext := filepath.Ext(path)
+	switch ext {
+	case ".go":
+		return "go", nil
+	case ".ts":
+		return "typescript", nil
+	case ".js":
+		return "javascript", nil
+	case ".py":
+		return "python", nil
+	default:
+		return "", fmt.Errorf("unsupported file extension: %s", ext)
+	}
+}
+
+func fileToURI(path string) string {
+	uri := "file://" + path
+	if strings.Contains(path, ":\\") || strings.Contains(path, ":/") {
+		uri = "file:///" + filepath.ToSlash(path)
+	}
+	return uri
+}

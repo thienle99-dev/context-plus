@@ -136,3 +136,33 @@ type PublishDiagnosticsParams struct {
 	Version     int          `json:"version,omitempty"` // Extension
 	Diagnostics []Diagnostic `json:"diagnostics"`
 }
+
+type CompletionParams struct {
+	TextDocumentPositionParams
+	Context *CompletionContext `json:"context,omitempty"`
+}
+
+type CompletionContext struct {
+	TriggerKind      int    `json:"triggerKind"`
+	TriggerCharacter string `json:"triggerCharacter,omitempty"`
+}
+
+type CompletionList struct {
+	IsIncomplete bool             `json:"isIncomplete"`
+	Items        []CompletionItem `json:"items"`
+}
+
+type CompletionItem struct {
+	Label         string      `json:"label"`
+	Kind          int         `json:"kind,omitempty"`
+	Detail        string      `json:"detail,omitempty"`
+	Documentation interface{} `json:"documentation,omitempty"` // string or MarkupContent
+	SortText      string      `json:"sortText,omitempty"`
+	FilterText    string      `json:"filterText,omitempty"`
+	InsertText    string      `json:"insertText,omitempty"`
+}
+
+type MarkupContent struct {
+	Kind  string `json:"kind"`
+	Value string `json:"value"`
+}
