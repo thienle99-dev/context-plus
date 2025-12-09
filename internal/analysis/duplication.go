@@ -165,7 +165,7 @@ func (gb *GraphBuilder) GetCloneGroups(minCloneSize int, minSimilarity float64) 
 	var groups []CloneGroup
 	groupID := 1
 
-	for hash, clones := range cloneMap {
+	for _, clones := range cloneMap {
 		if len(clones) < 2 {
 			continue
 		}
