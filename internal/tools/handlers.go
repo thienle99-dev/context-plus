@@ -53,4 +53,10 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.checkSQLInjectionTool(), h.HandleCheckSQLInjection)
 	s.AddTool(h.analyzeDependencyVulnerabilitiesTool(), h.HandleAnalyzeDependencyVulnerabilities)
 	s.AddTool(h.checkLicenseComplianceTool(), h.HandleCheckLicenseCompliance)
+
+	s.AddTool(h.optimizeContextForQueryTool(), h.HandleOptimizeContextForQuery)
+	s.AddTool(h.summarizeCodebaseTool(), h.HandleSummarizeCodebase)
+	s.AddTool(h.getRelevantContextTool(), h.HandleGetRelevantContext)
+	s.AddTool(h.compressCodeTool(), h.HandleCompressCode)
+	s.AddTool(h.estimateTokenCostTool(), h.HandleEstimateTokenCost)
 }

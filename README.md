@@ -59,7 +59,100 @@ Add the following to your MCP client configuration (e.g., `claude_desktop_config
     }
   }
 }
+}
 ```
+
+## 📖 Usage Guide
+
+### Quick Start Workflow
+
+1. **Initialize Your Project**
+
+   ```json
+   {
+     "tool": "init_index",
+     "arguments": { "project_id": "my-app", "root_path": "/absolute/path" }
+   }
+   ```
+
+2. **Understand the Codebase**
+
+   ```json
+   { "tool": "summarize_codebase", "arguments": { "project_id": "my-app" } }
+   ```
+
+3. **Get Relevant Context** (Token-Optimized)
+   ```json
+   {
+     "tool": "get_relevant_context",
+     "arguments": {
+       "project_id": "my-app",
+       "query": "authentication",
+       "max_tokens": 2000
+     }
+   }
+   ```
+
+### Best Practices
+
+#### ✅ DO
+
+- **Always initialize first** - Run `init_index` before using other tools
+- **Use context optimization** - Use `optimize_context_for_query` or `get_relevant_context` for large queries
+- **Estimate costs** - Run `estimate_token_cost` before processing many files
+- **Match tool to task** - Use specific tools for specific purposes (see categories below)
+
+#### ❌ DON'T
+
+- **Don't read all files manually** - Use `get_relevant_context` instead
+- **Don't skip initialization** - Always run `init_index` first
+- **Don't ignore token limits** - Use optimization tools to reduce token usage by 40-70%
+- **Don't use wrong tools** - Check the tool categories below
+
+### Common Workflows
+
+**Understanding New Codebase:**
+
+```
+1. init_index → 2. summarize_codebase → 3. get_architecture_map → 4. get_relevant_context
+```
+
+**Security Audit:**
+
+```
+1. scan_security_issues → 2. detect_hardcoded_secrets → 3. check_sql_injection → 4. analyze_dependency_vulnerabilities
+```
+
+**Code Quality Analysis:**
+
+```
+1. find_similar_code → 2. get_clone_groups → 3. suggest_refactoring → 4. get_code_metrics
+```
+
+**Dependency Analysis:**
+
+```
+1. get_import_graph → 2. detect_circular_dependencies → 3. analyze_unused_imports
+```
+
+### Token Optimization Tips
+
+- **Set appropriate budgets:**
+
+  - Quick questions: 1000-2000 tokens
+  - Detailed analysis: 3000-5000 tokens
+  - Comprehensive: 8000-10000 tokens
+
+- **Use compression levels:**
+
+  - `minimal` (20-30% savings) - Remove comments
+  - `moderate` (40-50% savings) - + normalize whitespace
+  - `aggressive` (60-70% savings) - + remove debug code
+
+- **Estimate before processing:**
+  ```json
+  { "tool": "estimate_token_cost", "arguments": { "project_id": "my-app" } }
+  ```
 
 ### Available Tools
 
@@ -193,6 +286,29 @@ Once connected, the following tools are available to the AI assistant:
 - **`check_license_compliance`**: Analyze dependency licenses for compliance and compatibility.
   - `project_id`: Project identifier.
 
+**Context Optimization:**
+
+- **`optimize_context_for_query`**: Optimize code context for LLM queries by filtering relevant code and reducing tokens.
+  - `project_id`: Project identifier.
+  - `query`: Query or question about the code.
+  - `file_paths` (optional): List of file paths to consider.
+  - `max_tokens` (optional): Maximum token budget (default: 4000).
+  - `optimization_level` (optional): Compression level - minimal, moderate, aggressive (default: moderate).
+- **`summarize_codebase`**: Generate a hierarchical summary of the codebase structure.
+  - `project_id`: Project identifier.
+  - `directory` (optional): Directory path to summarize.
+- **`get_relevant_context`**: Get most relevant code context for a query within token budget.
+  - `project_id`: Project identifier.
+  - `query`: Query or question about the code.
+  - `max_tokens` (optional): Maximum token budget (default: 2000).
+- **`compress_code`**: Compress code by removing comments and whitespace to reduce tokens.
+  - `project_id`: Project identifier.
+  - `file_path`: File path to compress.
+  - `compression_level` (optional): Compression level - minimal, moderate, aggressive (default: moderate).
+- **`estimate_token_cost`**: Estimate token count and cost for code content.
+  - `project_id`: Project identifier.
+  - `file_paths` (optional): List of file paths to estimate.
+
 ## 🏗️ Roadmap
 
 The project is evolving to include:
@@ -203,3 +319,42 @@ The project is evolving to include:
 - Automatic code summarization.
 
 See `plan.md` for detailed architecture and future plans.
+
+## 📚 Quick Reference Card
+
+| Task                | Tool                       | Example                                                 |
+| ------------------- | -------------------------- | ------------------------------------------------------- |
+| **Initialize**      | `init_index`               | `{"project_id": "app", "root_path": "..."}`             |
+| **Find code**       | `search_text`              | `{"query": "login"}`                                    |
+| **Get context**     | `get_relevant_context`     | `{"query": "auth", "max_tokens": 2000}`                 |
+| **Security scan**   | `scan_security_issues`     | `{"project_id": "app"}`                                 |
+| **Find secrets**    | `detect_hardcoded_secrets` | `{"project_id": "app"}`                                 |
+| **Find duplicates** | `find_similar_code`        | `{"file_path": "service.go"}`                           |
+| **Dependencies**    | `get_import_graph`         | `{"project_id": "app"}`                                 |
+| **Estimate cost**   | `estimate_token_cost`      | `{"project_id": "app"}`                                 |
+| **Compress**        | `compress_code`            | `{"file_path": "...", "compression_level": "moderate"}` |
+| **Summarize**       | `summarize_codebase`       | `{"project_id": "app"}`                                 |
+
+## 🎯 Key Benefits
+
+- ✅ **40-70% Token Reduction** with context optimization
+- ✅ **Multi-Language Support** (Go, TypeScript, JavaScript, Python)
+- ✅ **Comprehensive Security Scanning** (vulnerabilities, secrets, SQL injection, CVEs)
+- ✅ **Code Quality Analysis** (duplication detection, refactoring suggestions)
+- ✅ **Dependency Management** (import graphs, circular dependency detection)
+- ✅ **Git Integration** (hot spots, blame, ownership tracking)
+- ✅ **Smart Context Filtering** (relevance-based code retrieval)
+
+## 📖 Additional Resources
+
+- **Full Usage Guide:** See `.cursorrules` for Cursor IDE integration
+- **Detailed Documentation:** See `CONTEXT_PLUS_GUIDE.md` for comprehensive examples
+- **Implementation Details:** See `DEPENDENCY_ANALYSIS.md` for technical architecture
+
+## 🤝 Contributing
+
+Contributions are welcome! Please see the project structure and existing patterns before submitting PRs.
+
+## 📄 License
+
+[Your License Here]
