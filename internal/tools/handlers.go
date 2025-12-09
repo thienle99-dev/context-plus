@@ -29,5 +29,8 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.getFileHistoryTool(), h.HandleGetFileHistory)
 	s.AddTool(h.getChangeLogTool(), h.HandleGetChangeLog)
 	s.AddTool(h.getCodeMetricsTool(), h.HandleGetCodeMetrics)
-	// Add others...
+	s.AddTool(h.getSymbolReferencesTool(), h.HandleGetSymbolReferences)
+	s.AddTool(h.getSymbolDefinitionTool(), h.HandleGetSymbolDefinition)
+	s.AddTool(h.getTypeHierarchyTool(), h.HandleGetTypeHierarchy)
+	s.AddTool(h.findImplementationsTool(), h.HandleFindImplementations)
 }

@@ -57,3 +57,9 @@ type HistoryEntry struct {
 	Author    string
 	Action    string
 }
+
+type ReferenceWithContext struct {
+	Reference
+	SourceSymbol Symbol
+	TargetSymbol Symbol
+}

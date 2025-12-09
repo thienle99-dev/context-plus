@@ -40,15 +40,12 @@ func (p *GoParser) Parse(path string, content []byte) (*ParseResult, error) {
 			name := x.Name.Name
 			if x.Recv != nil {
 				kind = "method"
-				// Maybe append receiver type to name for uniqueness?
 			}
 
 			doc := x.Doc.Text()
 			start := fset.Position(x.Pos())
 			end := fset.Position(x.End())
 
-			// Simple signature approximation: Name(...)
-			// Ideally we extract the substring from source content if available
 			sig := name + "(...)"
 
 			symbols = append(symbols, store.Symbol{
@@ -118,5 +115,83 @@ func (p *GoParser) Parse(path string, content []byte) (*ParseResult, error) {
 		return true
 	})
 
-	return &ParseResult{Symbols: symbols}, nil
+	references := p.extractReferences(f, fset, path)
+
+	return &ParseResult{
+		Symbols:    symbols,
+		References: references,
+	}, nil
+}
+
+func (p *GoParser) extractReferences(f *ast.File, fset *token.FileSet, filePath string) []ReferenceInfo {
+	var references []ReferenceInfo
+	var currentFunction string
+
+	ast.Inspect(f, func(n ast.Node) bool {
+		if n == nil {
+			return true
+		}
+
+		switch x := n.(type) {
+		case *ast.FuncDecl:
+			currentFunction = x.Name.Name
+
+		case *ast.CallExpr:
+			line := fset.Position(x.Pos()).Line
+			var targetName string
+
+			switch fun := x.Fun.(type) {
+			case *ast.Ident:
+				targetName = fun.Name
+			case *ast.SelectorExpr:
+				if ident, ok := fun.X.(*ast.Ident); ok {
+					targetName = ident.Name + "." + fun.Sel.Name
+				} else {
+					targetName = fun.Sel.Name
+				}
+			}
+
+			if targetName != "" && currentFunction != "" {
+				references = append(references, ReferenceInfo{
+					SourceSymbolName: currentFunction,
+					TargetSymbolName: targetName,
+					FilePath:         filePath,
+					Line:             line,
+					Kind:             "call",
+				})
+			}
+
+		case *ast.CompositeLit:
+			if ident, ok := x.Type.(*ast.Ident); ok {
+				line := fset.Position(x.Pos()).Line
+				if currentFunction != "" {
+					references = append(references, ReferenceInfo{
+						SourceSymbolName: currentFunction,
+						TargetSymbolName: ident.Name,
+						FilePath:         filePath,
+						Line:             line,
+						Kind:             "type_usage",
+					})
+				}
+			}
+
+		case *ast.SelectorExpr:
+			if ident, ok := x.X.(*ast.Ident); ok {
+				line := fset.Position(x.Pos()).Line
+				if currentFunction != "" {
+					references = append(references, ReferenceInfo{
+						SourceSymbolName: currentFunction,
+						TargetSymbolName: ident.Name + "." + x.Sel.Name,
+						FilePath:         filePath,
+						Line:             line,
+						Kind:             "field_access",
+					})
+				}
+			}
+		}
+
+		return true
+	})
+
+	return references
 }

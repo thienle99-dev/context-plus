@@ -203,7 +203,6 @@ func (i *Indexer) indexFile(absPath string) error {
 }
 
 func (i *Indexer) indexSymbols(relPath string, content []byte) error {
-	// Simple parser selection for now
 	var p parser.LanguageParser
 	if strings.HasSuffix(relPath, ".go") {
 		p = parser.NewGoParser()
@@ -218,14 +217,43 @@ func (i *Indexer) indexSymbols(relPath string, content []byte) error {
 		return err
 	}
 
-	// Transactional update for symbols would be better, but doing sequentially for now
 	if err := i.store.DeleteSymbols(relPath); err != nil {
 		return err
 	}
 
+	symbolMap := make(map[string]int64)
 	for _, sym := range res.Symbols {
-		if _, err := i.store.InsertSymbol(sym); err != nil {
+		id, err := i.store.InsertSymbol(sym)
+		if err != nil {
 			return err
+		}
+		symbolMap[sym.Name] = id
+	}
+
+	for _, ref := range res.References {
+		sourceID, sourceExists := symbolMap[ref.SourceSymbolName]
+		if !sourceExists {
+			continue
+		}
+
+		targetID, targetExists := symbolMap[ref.TargetSymbolName]
+		if !targetExists {
+			targetSymbols, err := i.store.FindSymbolByName(ref.TargetSymbolName)
+			if err != nil || len(targetSymbols) == 0 {
+				continue
+			}
+			targetID = targetSymbols[0].ID
+		}
+
+		err := i.store.InsertReference(store.Reference{
+			SourceSymbolID: sourceID,
+			TargetSymbolID: targetID,
+			FilePath:       ref.FilePath,
+			Line:           ref.Line,
+			Kind:           ref.Kind,
+		})
+		if err != nil {
+			fmt.Printf("Failed to insert reference: %v\n", err)
 		}
 	}
 

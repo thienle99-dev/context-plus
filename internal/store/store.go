@@ -302,3 +302,115 @@ func (s *Store) GetRecentHistory(limit int) ([]HistoryEntry, error) {
 	}
 	return entries, nil
 }
+
+func (s *Store) FindSymbolByName(name string) ([]Symbol, error) {
+	rows, err := s.db.Query(`SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE name = ?`, name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var symbols []Symbol
+	for rows.Next() {
+		var sym Symbol
+		if err := rows.Scan(&sym.ID, &sym.FilePath, &sym.Name, &sym.Kind, &sym.StartLine, &sym.EndLine, &sym.Signature, &sym.Doc); err != nil {
+			return nil, err
+		}
+		symbols = append(symbols, sym)
+	}
+	return symbols, nil
+}
+
+func (s *Store) FindSymbolByNameAndKind(name, kind string) ([]Symbol, error) {
+	rows, err := s.db.Query(`SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE name = ? AND kind = ?`, name, kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var symbols []Symbol
+	for rows.Next() {
+		var sym Symbol
+		if err := rows.Scan(&sym.ID, &sym.FilePath, &sym.Name, &sym.Kind, &sym.StartLine, &sym.EndLine, &sym.Signature, &sym.Doc); err != nil {
+			return nil, err
+		}
+		symbols = append(symbols, sym)
+	}
+	return symbols, nil
+}
+
+func (s *Store) GetSymbolByNameAndFile(name, filePath string) (*Symbol, error) {
+	row := s.db.QueryRow(`SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE name = ? AND file_path = ?`, name, filePath)
+	var sym Symbol
+	err := row.Scan(&sym.ID, &sym.FilePath, &sym.Name, &sym.Kind, &sym.StartLine, &sym.EndLine, &sym.Signature, &sym.Doc)
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("symbol not found")
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &sym, nil
+}
+
+func (s *Store) GetAllReferencesToSymbol(symbolName string) ([]ReferenceWithContext, error) {
+	query := `
+		SELECT 
+			r.id, r.source_symbol_id, r.target_symbol_id, r.file_path, r.line, r.kind,
+			s1.id, s1.file_path, s1.name, s1.kind, s1.start_line, s1.end_line, s1.signature, s1.doc,
+			s2.id, s2.file_path, s2.name, s2.kind, s2.start_line, s2.end_line, s2.signature, s2.doc
+		FROM symbol_references r
+		JOIN symbols s1 ON r.source_symbol_id = s1.id
+		JOIN symbols s2 ON r.target_symbol_id = s2.id
+		WHERE s2.name = ?
+	`
+	rows, err := s.db.Query(query, symbolName)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var results []ReferenceWithContext
+	for rows.Next() {
+		var rwc ReferenceWithContext
+		err := rows.Scan(
+			&rwc.Reference.ID, &rwc.Reference.SourceSymbolID, &rwc.Reference.TargetSymbolID,
+			&rwc.Reference.FilePath, &rwc.Reference.Line, &rwc.Reference.Kind,
+			&rwc.SourceSymbol.ID, &rwc.SourceSymbol.FilePath, &rwc.SourceSymbol.Name,
+			&rwc.SourceSymbol.Kind, &rwc.SourceSymbol.StartLine, &rwc.SourceSymbol.EndLine,
+			&rwc.SourceSymbol.Signature, &rwc.SourceSymbol.Doc,
+			&rwc.TargetSymbol.ID, &rwc.TargetSymbol.FilePath, &rwc.TargetSymbol.Name,
+			&rwc.TargetSymbol.Kind, &rwc.TargetSymbol.StartLine, &rwc.TargetSymbol.EndLine,
+			&rwc.TargetSymbol.Signature, &rwc.TargetSymbol.Doc,
+		)
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, rwc)
+	}
+	return results, nil
+}
+
+func (s *Store) GetInterfaceImplementations(interfaceName string) ([]Symbol, error) {
+	query := `
+		SELECT DISTINCT s.id, s.file_path, s.name, s.kind, s.start_line, s.end_line, s.signature, s.doc
+		FROM symbols s
+		JOIN symbol_references r ON s.id = r.source_symbol_id
+		JOIN symbols iface ON r.target_symbol_id = iface.id
+		WHERE iface.name = ? AND iface.kind = 'interface' AND r.kind = 'interface_impl'
+	`
+	rows, err := s.db.Query(query, interfaceName)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var symbols []Symbol
+	for rows.Next() {
+		var sym Symbol
+		if err := rows.Scan(&sym.ID, &sym.FilePath, &sym.Name, &sym.Kind, &sym.StartLine, &sym.EndLine, &sym.Signature, &sym.Doc); err != nil {
+			return nil, err
+		}
+		symbols = append(symbols, sym)
+	}
+	return symbols, nil
+}

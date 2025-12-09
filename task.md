@@ -27,3 +27,204 @@
 - [x] Implement `internal/history`: Local Changelog <!-- id: 17 -->
 - [x] Implement Refactoring Tools (`rename`, `move`, `extract`) <!-- id: 18 -->
 - [x] Implement Code Metrics & Summarization <!-- id: 19 -->
+
+## Phase 5: Quick Wins (Priority 1)
+
+### Import Graph & Dependency Analysis
+
+- [ ] Implement `get_import_graph` tool - Visualize package dependencies <!-- id: 20 -->
+- [ ] Implement `detect_circular_dependencies` - Find circular imports <!-- id: 21 -->
+- [ ] Implement `analyze_unused_imports` - Clean up dead imports <!-- id: 22 -->
+- [ ] Implement `get_dependency_impact` - Show what breaks if package removed <!-- id: 23 -->
+- [ ] Build directed graph of package relationships <!-- id: 24 -->
+- [ ] Implement cycle detection algorithm (DFS-based) <!-- id: 25 -->
+
+### Symbol References & Definition Jump
+
+- [x] Implement `get_symbol_references` - Find all usages of struct/interface/variable <!-- id: 26 -->
+- [x] Implement `get_symbol_definition` - Jump to definition with file + line <!-- id: 27 -->
+- [x] Implement `get_type_hierarchy` - Show interface implementations <!-- id: 28 -->
+- [x] Implement `find_implementations` - Find all types implementing interface <!-- id: 29 -->
+- [x] Enhance AST parser to track all identifier usages <!-- id: 30 -->
+- [x] Store reference locations in database <!-- id: 31 -->
+- [x] Implement type resolution for Go <!-- id: 32 -->
+- [x] Handle method receivers and embedded types <!-- id: 33 -->
+
+### Enhanced Dashboard UI
+
+- [ ] Upgrade dashboard to modern framework (React/Vue/Svelte) <!-- id: 34 -->
+- [ ] Add WebSocket support for real-time updates <!-- id: 35 -->
+- [ ] Implement dependency graph visualization (D3.js/Cytoscape.js) <!-- id: 36 -->
+- [ ] Add code complexity heatmap <!-- id: 37 -->
+- [ ] Add language distribution pie chart <!-- id: 38 -->
+- [ ] Add LOC trends over time <!-- id: 39 -->
+- [ ] Implement web-based code search with syntax highlighting <!-- id: 40 -->
+- [ ] Add project explorer tree view <!-- id: 41 -->
+- [ ] Add symbol browser (navigate by type) <!-- id: 42 -->
+- [ ] Add live logs with auto-refresh and filtering <!-- id: 43 -->
+
+### Multi-Language Support - TypeScript/JavaScript
+
+- [ ] Integrate TypeScript parser (tree-sitter-typescript) <!-- id: 44 -->
+- [ ] Create TypeScript-specific AST visitor <!-- id: 45 -->
+- [ ] Extract symbols (functions, classes, interfaces, types) <!-- id: 46 -->
+- [ ] Support JSX/TSX syntax <!-- id: 47 -->
+- [ ] Handle ES6+ features (arrow functions, destructuring) <!-- id: 48 -->
+- [ ] Handle module systems (CommonJS, ESM) <!-- id: 49 -->
+- [ ] Index npm dependencies <!-- id: 50 -->
+
+### Test Coverage Integration
+
+- [ ] Implement `get_test_coverage` - Show coverage per file/package <!-- id: 51 -->
+- [ ] Implement `find_untested_functions` - Identify functions without tests <!-- id: 52 -->
+- [ ] Implement `map_tests_to_source` - Link test files to source files <!-- id: 53 -->
+- [ ] Parse Go test coverage reports (`go test -cover`) <!-- id: 54 -->
+- [ ] Store coverage data in database <!-- id: 55 -->
+- [ ] Correlate test files with source files <!-- id: 56 -->
+
+## Phase 6: Strategic Features (Priority 2)
+
+### Code Duplication Detection
+
+- [ ] Implement `find_similar_code` - Detect code duplication <!-- id: 57 -->
+- [ ] Implement `get_clone_groups` - Group similar code blocks <!-- id: 58 -->
+- [ ] Implement `suggest_refactoring` - Recommend extraction opportunities <!-- id: 59 -->
+- [ ] Implement AST-based similarity detection <!-- id: 60 -->
+- [ ] Use token-based or tree-based comparison <!-- id: 61 -->
+- [ ] Calculate similarity scores <!-- id: 62 -->
+
+### AI-Powered Code Summarization
+
+- [ ] Integrate with LLM API (OpenAI, Anthropic, local models) <!-- id: 63 -->
+- [ ] Implement `get_file_summary` - AI-generated file descriptions <!-- id: 64 -->
+- [ ] Implement `get_directory_summary` - Package-level overviews <!-- id: 65 -->
+- [ ] Implement `get_project_summary` - High-level project description <!-- id: 66 -->
+- [ ] Implement `explain_code` - Explain what a function does <!-- id: 67 -->
+- [ ] Implement `generate_documentation` - Auto-generate README sections <!-- id: 68 -->
+- [ ] Implement caching to avoid redundant API calls <!-- id: 69 -->
+- [ ] Handle rate limiting and costs <!-- id: 70 -->
+
+### Git Integration
+
+- [ ] Integrate with `git` command or `go-git` library <!-- id: 71 -->
+- [ ] Implement `analyze_git_history` - Code churn, hot spots <!-- id: 72 -->
+- [ ] Implement `get_file_blame` - Enhanced blame with context <!-- id: 73 -->
+- [ ] Implement `get_commit_impact` - Show files affected by commit <!-- id: 74 -->
+- [ ] Implement `track_code_ownership` - Identify code owners <!-- id: 75 -->
+- [ ] Parse git log and blame output <!-- id: 76 -->
+- [ ] Store git metadata in database <!-- id: 77 -->
+
+### Security & Vulnerability Scanning
+
+- [ ] Implement `scan_security_issues` - Detect common vulnerabilities <!-- id: 78 -->
+- [ ] Implement `detect_hardcoded_secrets` - Find API keys, passwords <!-- id: 79 -->
+- [ ] Implement `check_sql_injection` - Identify SQL injection risks <!-- id: 80 -->
+- [ ] Implement `analyze_dependency_vulnerabilities` - CVE scanning <!-- id: 81 -->
+- [ ] Implement `check_license_compliance` - License analysis <!-- id: 82 -->
+- [ ] Integrate with security tools (gosec, semgrep) <!-- id: 83 -->
+- [ ] Pattern matching for secrets (regex-based) <!-- id: 84 -->
+- [ ] CVE database integration (OSV, NVD) <!-- id: 85 -->
+
+### Performance Profiling Integration
+
+- [ ] Implement `analyze_performance_hotspots` - CPU/memory profiling <!-- id: 86 -->
+- [ ] Implement `get_benchmark_results` - Track benchmark trends <!-- id: 87 -->
+- [ ] Implement `suggest_optimizations` - Performance recommendations <!-- id: 88 -->
+- [ ] Parse Go pprof output <!-- id: 89 -->
+- [ ] Visualize flame graphs <!-- id: 90 -->
+
+### Multi-Language Support - Python
+
+- [ ] Integrate Python parser (tree-sitter-python) <!-- id: 91 -->
+- [ ] Extract classes, functions, decorators <!-- id: 92 -->
+- [ ] Support type hints (PEP 484) <!-- id: 93 -->
+- [ ] Handle async/await syntax <!-- id: 94 -->
+
+## Phase 7: Advanced Features (Priority 3)
+
+### LSP (Language Server Protocol) Mode
+
+- [ ] Design LSP server architecture <!-- id: 95 -->
+- [ ] Implement LSP protocol handlers <!-- id: 96 -->
+- [ ] Add real-time code intelligence <!-- id: 97 -->
+- [ ] Add auto-completion support <!-- id: 98 -->
+- [ ] Add inline diagnostics <!-- id: 99 -->
+- [ ] Add refactoring actions <!-- id: 100 -->
+
+### CI/CD Integration
+
+- [ ] Implement `analyze_pr` - PR impact analysis <!-- id: 101 -->
+- [ ] Implement `check_breaking_changes` - API compatibility checks <!-- id: 102 -->
+- [ ] Implement `generate_release_notes` - Auto-generated changelogs <!-- id: 103 -->
+- [ ] Add GitHub Actions integration <!-- id: 104 -->
+- [ ] Add GitLab CI integration <!-- id: 105 -->
+
+### Code Generation Tools
+
+- [ ] Implement `generate_test` - Test stub generation <!-- id: 106 -->
+- [ ] Implement `generate_interface` - Extract interface from struct <!-- id: 107 -->
+- [ ] Implement `implement_interface` - Generate method stubs <!-- id: 108 -->
+- [ ] Implement `generate_mock` - Mock implementations <!-- id: 109 -->
+
+### Multi-Language Support - Rust
+
+- [ ] Integrate Rust parser (tree-sitter-rust) <!-- id: 110 -->
+- [ ] Parse traits and implementations <!-- id: 111 -->
+- [ ] Handle macro expansion <!-- id: 112 -->
+- [ ] Track ownership patterns <!-- id: 113 -->
+
+### Distributed Indexing
+
+- [ ] Implement `index_remote_project` - Index from Git URLs <!-- id: 114 -->
+- [ ] Add monorepo support <!-- id: 115 -->
+- [ ] Implement parallel indexing across machines <!-- id: 116 -->
+
+### Knowledge Graph & Semantic Relationships
+
+- [ ] Build knowledge graph of code relationships <!-- id: 117 -->
+- [ ] Implement entity relationships (uses, extends, implements) <!-- id: 118 -->
+- [ ] Add data flow analysis <!-- id: 119 -->
+- [ ] Add control flow graphs <!-- id: 120 -->
+- [ ] Support natural language queries <!-- id: 121 -->
+
+### Code Tour & Onboarding
+
+- [ ] Implement `create_code_tour` - Guided walkthroughs <!-- id: 122 -->
+- [ ] Implement `bookmark_code` - Save important locations <!-- id: 123 -->
+- [ ] Add interactive tutorials <!-- id: 124 -->
+
+### Team Analytics
+
+- [ ] Implement `get_team_metrics` - Code ownership, contribution patterns <!-- id: 125 -->
+- [ ] Add knowledge silo detection <!-- id: 126 -->
+- [ ] Add collaboration graphs <!-- id: 127 -->
+
+### Plugin System
+
+- [ ] Design plugin API <!-- id: 128 -->
+- [ ] Support custom language parsers <!-- id: 129 -->
+- [ ] Support custom metrics <!-- id: 130 -->
+- [ ] Support domain-specific analyzers <!-- id: 131 -->
+
+## Technical Debt & Improvements
+
+### Core Enhancements
+
+- [ ] Configure embeddings fully (OpenAI, Cohere, or local models) <!-- id: 132 -->
+- [ ] Add API authentication (API key or JWT) <!-- id: 133 -->
+- [ ] Implement rate limiting on HTTP API <!-- id: 134 -->
+- [ ] Optimize incremental indexing with parallel processing <!-- id: 135 -->
+- [ ] Add indexing queue with priorities <!-- id: 136 -->
+- [ ] Improve error handling and messages <!-- id: 137 -->
+- [ ] Add structured logging with levels <!-- id: 138 -->
+- [ ] Implement better error recovery <!-- id: 139 -->
+
+## Innovation Ideas
+
+### Future Exploration
+
+- [ ] AI Pair Programming Assistant - Context-aware suggestions <!-- id: 140 -->
+- [ ] Code Health Score - Overall project health metric <!-- id: 141 -->
+- [ ] Automated Architecture Documentation - Generate diagrams <!-- id: 142 -->
+- [ ] Smart Code Review - AI-powered review assistant <!-- id: 143 -->
+- [ ] Cross-Project Analysis - Analyze multiple projects together <!-- id: 144 -->

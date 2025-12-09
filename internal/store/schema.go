@@ -73,4 +73,11 @@ CREATE TABLE IF NOT EXISTS history (
     action TEXT,
     FOREIGN KEY(file_path) REFERENCES files(path) ON DELETE CASCADE
 );
+
+CREATE INDEX IF NOT EXISTS idx_symbols_name ON symbols(name);
+CREATE INDEX IF NOT EXISTS idx_symbols_kind ON symbols(kind);
+CREATE INDEX IF NOT EXISTS idx_symbols_name_kind ON symbols(name, kind);
+CREATE INDEX IF NOT EXISTS idx_references_target ON symbol_references(target_symbol_id);
+CREATE INDEX IF NOT EXISTS idx_references_source ON symbol_references(source_symbol_id);
+CREATE INDEX IF NOT EXISTS idx_references_kind ON symbol_references(kind);
 `

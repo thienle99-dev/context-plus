@@ -3,14 +3,23 @@ package parser
 import "github.com/context-plus/server/internal/store"
 
 type ParseResult struct {
-	Symbols []store.Symbol
-	Calls   []Call
+	Symbols    []store.Symbol
+	Calls      []Call
+	References []ReferenceInfo
 }
 
 type Call struct {
-	FromSymbol string // Name of the calling function
-	ToSymbol   string // Name of the called function
-	Line       int    // Line number where the call occurs
+	FromSymbol string
+	ToSymbol   string
+	Line       int
+}
+
+type ReferenceInfo struct {
+	SourceSymbolName string
+	TargetSymbolName string
+	FilePath         string
+	Line             int
+	Kind             string
 }
 
 type LanguageParser interface {
