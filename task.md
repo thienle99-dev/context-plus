@@ -148,14 +148,24 @@
 
 ## Phase 7: Advanced Features (Priority 3)
 
-### LSP (Language Server Protocol) Mode
+### LSP (Language Server Protocol) Integration
 
-- [ ] Design LSP server architecture <!-- id: 95 -->
-- [ ] Implement LSP protocol handlers <!-- id: 96 -->
-- [ ] Add real-time code intelligence <!-- id: 97 -->
-- [ ] Add auto-completion support <!-- id: 98 -->
-- [ ] Add inline diagnostics <!-- id: 99 -->
-- [ ] Add refactoring actions <!-- id: 100 -->
+- [x] Design LSP client architecture (connect to gopls/tsserver) <!-- id: 95 -->
+- [x] Implement LSP protocol handshake & synchronization <!-- id: 96 -->
+- [x] Implement `get_diagnostics` via LSP (Real-time errors) <!-- id: 97 -->
+- [ ] Implement `get_hover_info` (Types/Docs) <!-- id: 98 -->
+- [ ] Implement `goto_definition_lsp` (High precision) <!-- id: 99 -->
+- [ ] Implement `get_completions` (Auto-complete) <!-- id: 100 -->
+
+### Advanced Refactoring
+
+- [ ] Implement `multi_file_rename` - Rename symbol across project <!-- id: 145 -->
+- [ ] Implement `move_file_with_imports` - Update imports automatically <!-- id: 146 -->
+
+### Long-term Memory & Context
+
+- [ ] Implement Decision Log (ADR - Architectural Decision Records) <!-- id: 147 -->
+- [ ] Implement persistent memory for user preferences & context <!-- id: 148 -->
 
 ### CI/CD Integration
 

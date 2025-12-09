@@ -8,6 +8,7 @@ import (
 
 	"github.com/context-plus/server/internal/embeddings"
 	"github.com/context-plus/server/internal/indexer"
+	"github.com/context-plus/server/internal/lsp"
 	"github.com/context-plus/server/internal/store"
 	"github.com/context-plus/server/internal/watcher"
 )
@@ -18,6 +19,7 @@ type Project struct {
 	Store    *store.Store
 	Indexer  *indexer.Indexer
 	Watcher  *watcher.Watcher
+	LSP      *lsp.Manager
 }
 
 type Manager struct {
@@ -89,12 +91,15 @@ func (m *Manager) InitProject(rootPath, projectID string) (*Project, error) {
 		return nil, err
 	}
 
+	lspMgr := lsp.NewManager(absRoot)
+
 	p := &Project{
 		ID:       projectID,
 		RootPath: absRoot,
 		Store:    s,
 		Indexer:  idx,
 		Watcher:  w,
+		LSP:      lspMgr,
 	}
 	m.projects[projectID] = p
 	return p, nil
@@ -112,6 +117,7 @@ func (m *Manager) CloseProject(id string) error {
 	if err := p.Watcher.Close(); err != nil {
 		// Log error but continue
 	}
+	p.LSP.Shutdown()
 	if err := p.Store.Close(); err != nil {
 		return err
 	}
