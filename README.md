@@ -124,6 +124,19 @@ Once connected, the following tools are available to the AI assistant:
 - **`get_code_metrics`**: Get code complexity metrics.
   - `project_id`: Project identifier.
 
+**Dependency Analysis:**
+
+- **`get_import_graph`**: Visualize package dependencies and import relationships.
+  - `project_id`: Project identifier.
+- **`detect_circular_dependencies`**: Find circular import dependencies in the project.
+  - `project_id`: Project identifier.
+- **`analyze_unused_imports`**: Find unused imports in a file to clean up dead imports.
+  - `project_id`: Project identifier.
+  - `file_path`: File path to analyze.
+- **`get_dependency_impact`**: Show what would break if a package is removed.
+  - `project_id`: Project identifier.
+  - `package_path`: Package or directory path to analyze.
+
 **History:**
 
 - **`get_file_history`**: Get change history for a file.

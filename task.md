@@ -32,12 +32,12 @@
 
 ### Import Graph & Dependency Analysis
 
-- [ ] Implement `get_import_graph` tool - Visualize package dependencies <!-- id: 20 -->
-- [ ] Implement `detect_circular_dependencies` - Find circular imports <!-- id: 21 -->
-- [ ] Implement `analyze_unused_imports` - Clean up dead imports <!-- id: 22 -->
-- [ ] Implement `get_dependency_impact` - Show what breaks if package removed <!-- id: 23 -->
-- [ ] Build directed graph of package relationships <!-- id: 24 -->
-- [ ] Implement cycle detection algorithm (DFS-based) <!-- id: 25 -->
+- [x] Implement `get_import_graph` tool - Visualize package dependencies <!-- id: 20 -->
+- [x] Implement `detect_circular_dependencies` - Find circular imports <!-- id: 21 -->
+- [x] Implement `analyze_unused_imports` - Clean up dead imports <!-- id: 22 -->
+- [x] Implement `get_dependency_impact` - Show what breaks if package removed <!-- id: 23 -->
+- [x] Build directed graph of package relationships <!-- id: 24 -->
+- [x] Implement cycle detection algorithm (DFS-based) <!-- id: 25 -->
 
 ### Symbol References & Definition Jump
 

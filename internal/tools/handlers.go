@@ -33,4 +33,9 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.getSymbolDefinitionTool(), h.HandleGetSymbolDefinition)
 	s.AddTool(h.getTypeHierarchyTool(), h.HandleGetTypeHierarchy)
 	s.AddTool(h.findImplementationsTool(), h.HandleFindImplementations)
+
+	s.AddTool(h.getImportGraphTool(), h.HandleGetImportGraph)
+	s.AddTool(h.detectCircularDependenciesTool(), h.HandleDetectCircularDependencies)
+	s.AddTool(h.analyzeUnusedImportsTool(), h.HandleAnalyzeUnusedImports)
+	s.AddTool(h.getDependencyImpactTool(), h.HandleGetDependencyImpact)
 }
