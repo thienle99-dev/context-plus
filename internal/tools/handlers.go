@@ -42,34 +42,57 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.listFilesTool(), h.HandleListFiles)
 	s.AddTool(h.readFileTool(), h.HandleReadFile)
 	s.AddTool(h.searchTextTool(), h.HandleSearchText)
+	s.AddTool(h.searchSemanticTool(), h.HandleSearchSemantic)
 	s.AddTool(h.readFileSymbolsTool(), h.HandleReadFileSymbols)
 	s.AddTool(h.getArchitectureMapTool(), h.HandleGetArchitectureMap)
 
 	// relationship & graph
 	s.AddTool(h.getCallGraphTool(), h.HandleGetCallGraph)
+	s.AddTool(h.getReverseCallGraphTool(), h.HandleGetReverseCallGraph)
 	s.AddTool(h.getImportGraphTool(), h.HandleGetImportGraph)
 	s.AddTool(h.getSymbolReferencesTool(), h.HandleGetSymbolReferences)
 	s.AddTool(h.getSymbolDefinitionTool(), h.HandleGetSymbolDefinition)
 	s.AddTool(h.findImplementationsTool(), h.HandleFindImplementations)
+	s.AddTool(h.getTypeHierarchyTool(), h.HandleGetTypeHierarchy)
+
+	// dependency analysis
+	s.AddTool(h.analyzeUnusedImportsTool(), h.HandleAnalyzeUnusedImports)
+	s.AddTool(h.detectCircularDependenciesTool(), h.HandleDetectCircularDependencies)
+	s.AddTool(h.getDependencyImpactTool(), h.HandleGetDependencyImpact)
 
 	// git & history
 	s.AddTool(h.analyzeGitHistoryTool(), h.HandleAnalyzeGitHistory)
 	s.AddTool(h.getFileBlameTool(), h.HandleGetFileBlame)
 	s.AddTool(h.getCommitImpactTool(), h.HandleGetCommitImpact)
+	s.AddTool(h.trackCodeOwnershipTool(), h.HandleTrackCodeOwnership)
+	s.AddTool(h.getFileHistoryTool(), h.HandleGetFileHistory)
+	s.AddTool(h.getChangeLogTool(), h.HandleGetChangeLog)
 
 	// quality & metrics
 	s.AddTool(h.getCodeMetricsTool(), h.HandleGetCodeMetrics)
 	s.AddTool(h.findSimilarCodeTool(), h.HandleFindSimilarCode)
+	s.AddTool(h.getCloneGroupsTool(), h.HandleGetCloneGroups)
 	s.AddTool(h.suggestRefactoringTool(), h.HandleSuggestRefactoring)
 
-	// security (high-level)
+	// coverage
+	s.AddTool(h.importCoverageReportTool(), h.HandleImportCoverageReport)
+	s.AddTool(h.getTestCoverageTool(), h.HandleGetTestCoverage)
+	s.AddTool(h.findUntestedFunctionsTool(), h.HandleFindUntestedFunctions)
+	s.AddTool(h.mapTestsToSourceTool(), h.HandleMapTestsToSource)
+
+	// security
 	s.AddTool(h.scanSecurityIssuesTool(), h.HandleScanSecurityIssues)
+	s.AddTool(h.detectHardcodedSecretsTool(), h.HandleDetectHardcodedSecrets)
+	s.AddTool(h.checkSQLInjectionTool(), h.HandleCheckSQLInjection)
+	s.AddTool(h.analyzeDependencyVulnerabilitiesTool(), h.HandleAnalyzeDependencyVulnerabilities)
+	s.AddTool(h.checkLicenseComplianceTool(), h.HandleCheckLicenseCompliance)
 
 	// context & LLM optimization
 	s.AddTool(h.summarizeCodebaseTool(), h.HandleSummarizeCodebase)
 	s.AddTool(h.getRelevantContextTool(), h.HandleGetRelevantContext)
 	s.AddTool(h.optimizeContextForQueryTool(), h.HandleOptimizeContextForQuery)
 	s.AddTool(h.compressCodeTool(), h.HandleCompressCode)
+	s.AddTool(h.estimateTokenCostTool(), h.HandleEstimateTokenCost)
 
 	// code editing
 	s.AddTool(h.replaceLinesCodeTool(), h.HandleReplaceLinesCode)
@@ -82,6 +105,7 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.getDiagnosticsTool(), h.HandleGetDiagnostics)
 	s.AddTool(h.getHoverInfoTool(), h.HandleGetHoverInfo)
 	s.AddTool(h.gotoDefinitionLSPTool(), h.HandleGotoDefinitionLSP)
+	s.AddTool(h.getCompletionsTool(), h.HandleGetCompletions)
 
 	// memory engine
 	s.AddTool(h.checkpointMemoryTool(), h.HandleCheckpointMemory)
@@ -89,6 +113,7 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.getProjectTimelineTool(), h.HandleGetProjectTimeline)
 	s.AddTool(h.storeMemoryTool(), h.HandleStoreMemory)
 	s.AddTool(h.retrieveMemoryTool(), h.HandleRetrieveMemory)
+	s.AddTool(h.searchMemoryTool(), h.HandleSearchMemory)
 	s.AddTool(h.logDecisionTool(), h.HandleLogDecision)
 	s.AddTool(h.getDecisionLogTool(), h.HandleGetDecisionLog)
 }
