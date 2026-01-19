@@ -89,6 +89,61 @@ Return ONLY a JSON object with keys: type, title, narrative, tags (array of stri
 	return obs, nil
 }
 
+func (p *Processor) ProcessArtifact(sessionID string, art ArtifactInfo) (*store.Observation, error) {
+	// 1. Summarize artifact using LLM
+	prompt := fmt.Sprintf(`Analyze the following markdown document (artifact) from the project.
+Provide a concise title, a 2-3 sentence summary (narrative), and a few concept tags.
+If it's an implementation plan, summarize the main goals. If it's documentation, summarize the component/feature it describes.
+
+Path: %s
+Content:
+%s
+
+Return ONLY a JSON object with keys: type (set as 'artifact'), title, narrative, tags (array of strings).`, art.Path, art.Content)
+
+	messages := []embeddings.ChatMessage{
+		{Role: "system", Content: "You are an expert technical writer and architect."},
+		{Role: "user", Content: prompt},
+	}
+
+	response, tokens, err := p.ai.Chat("gpt-4o-mini", messages)
+	if err != nil {
+		return nil, fmt.Errorf("artifact summarization failed: %w", err)
+	}
+
+	jsonStr := cleanLLMJSON(response)
+
+	var result ProcessedObservation
+	if err := json.Unmarshal([]byte(jsonStr), &result); err != nil {
+		return nil, fmt.Errorf("failed to parse artifact response: %w (%s)", err, jsonStr)
+	}
+
+	// 2. Embedding
+	embedding, err := p.ai.Embed(result.Narrative)
+	if err != nil {
+		return nil, err
+	}
+
+	// 3. Record
+	obs := &store.Observation{
+		ID:         "art_" + art.Hash[:12],
+		SessionID:  sessionID,
+		Type:       "artifact",
+		Tags:       strings.Join(result.Tags, ","),
+		Title:      result.Title,
+		Narrative:  result.Narrative,
+		RawData:    art.Path,
+		Embedding:  embedding,
+		TokenCount: tokens,
+	}
+
+	if err := p.store.InsertObservation(*obs); err != nil {
+		return nil, err
+	}
+
+	return obs, nil
+}
+
 func (p *Processor) SyncProjectHistory(projectPath string, observations []store.Observation) error {
 	if len(observations) == 0 {
 		return nil

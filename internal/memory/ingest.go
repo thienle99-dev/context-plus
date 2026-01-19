@@ -3,9 +3,20 @@ package memory
 import (
 	"fmt"
 
+	"crypto/sha256"
+	"os"
+	"path/filepath"
+	"strings"
+
 	"github.com/context-plus/server/internal/git"
 	"github.com/context-plus/server/internal/store"
 )
+
+type ArtifactInfo struct {
+	Path    string
+	Content string
+	Hash    string
+}
 
 type Ingestor struct {
 	store *store.Store
@@ -46,7 +57,47 @@ func (i *Ingestor) GetRawCommitMemory(hash string) (string, error) {
 	return i.git.GetCommitDiff(hash)
 }
 
-func (i *Ingestor) IngestArtifacts(projectPath string) error {
-	// TODO: Implement file scanning logic for docs/*.md and .agent/*.md
-	return nil
+func (i *Ingestor) IngestArtifacts(projectID string, projectPath string) ([]ArtifactInfo, error) {
+	var artifacts []ArtifactInfo
+	dirs := []string{"docs", ".agent/workflows", ".agent/notes"}
+
+	for _, d := range dirs {
+		dirPath := filepath.Join(projectPath, d)
+		if _, err := os.Stat(dirPath); os.IsNotExist(err) {
+			continue
+		}
+
+		err := filepath.Walk(dirPath, func(path string, info os.FileInfo, err error) error {
+			if err != nil || info.IsDir() || !strings.HasSuffix(path, ".md") {
+				return nil
+			}
+
+			content, err := os.ReadFile(path)
+			if err != nil {
+				return nil
+			}
+
+			relPath, _ := filepath.Rel(projectPath, path)
+			hash := fmt.Sprintf("%x", sha256.Sum256(content))
+
+			// Check if changed
+			key := fmt.Sprintf("artifact_hash_%s_%s", projectID, relPath)
+			lastEntry, _ := i.store.GetMemory(key)
+			if lastEntry != nil && lastEntry.Value == hash {
+				return nil
+			}
+
+			artifacts = append(artifacts, ArtifactInfo{
+				Path:    relPath,
+				Content: string(content),
+				Hash:    hash,
+			})
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return artifacts, nil
 }

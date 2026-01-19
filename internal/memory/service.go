@@ -25,13 +25,19 @@ func NewCheckpointService(s *store.Store, ai *embeddings.OpenAIEmbedder, g *git.
 }
 
 func (s *CheckpointService) RunCheckpoint(projectID string, rootPath string, limit int) (string, error) {
-	// 1. Inest new commits
+	// 1. Ingest new commits
 	commits, err := s.ingestor.IngestNewCommits(projectID, limit)
 	if err != nil {
 		return "", err
 	}
 
-	if len(commits) == 0 {
+	// 1b. Ingest artifacts (docs, workflows)
+	artifacts, err := s.ingestor.IngestArtifacts(projectID, rootPath)
+	if err != nil {
+		return "", err
+	}
+
+	if len(commits) == 0 && len(artifacts) == 0 {
 		return "Everything is up to date.", nil
 	}
 
@@ -46,8 +52,9 @@ func (s *CheckpointService) RunCheckpoint(projectID string, rootPath string, lim
 		return "", fmt.Errorf("failed to create session: %w", err)
 	}
 
-	// 3. Process commits
 	var saved []store.Observation
+
+	// 3a. Process commits
 	for _, commit := range commits {
 		// Use ID as check for existing processing (we use hash as ID)
 		// Note: p.Store.GetSession was used in handler erroneously for checking observations
@@ -60,13 +67,24 @@ func (s *CheckpointService) RunCheckpoint(projectID string, rootPath string, lim
 		}
 	}
 
+	// 3b. Process artifacts
+	for _, art := range artifacts {
+		processed, err := s.processor.ProcessArtifact(sessionID, art)
+		if err == nil {
+			saved = append(saved, *processed)
+			// Update hash in kv
+			key := fmt.Sprintf("artifact_hash_%s_%s", projectID, art.Path)
+			s.store.SetMemory(key, art.Hash, "system")
+		}
+	}
+
 	// 4. Sync history
 	s.processor.SyncProjectHistory(rootPath, saved)
 
-	// 5. Update last indexed offset
+	// 5. Update last indexed commit
 	if len(commits) > 0 {
 		s.store.SetMemory("last_indexed_commit_"+projectID, commits[0].Hash, "system")
 	}
 
-	return fmt.Sprintf("Checkpoint complete. Processed %d new items into Session %s.", len(saved), sessionID), nil
+	return fmt.Sprintf("Checkpoint complete. Processed %d commits and %d artifacts into Session %s.", len(commits), len(artifacts), sessionID), nil
 }
