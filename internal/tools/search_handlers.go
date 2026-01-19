@@ -41,7 +41,7 @@ func (h *Handler) HandleSearchCode(ctx context.Context, req *mcp.CallToolRequest
 		Mode      string `json:"mode"`
 		Limit     int    `json:"limit"`
 	}
-	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+	if err := requireArgs(req, &args); err != nil {
 		return nil, err
 	}
 

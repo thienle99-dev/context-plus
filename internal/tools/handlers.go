@@ -17,7 +17,20 @@ func NewHandler(m *workspace.Manager) *Handler {
 
 // RegisterTools registers all tools with the server
 func (h *Handler) RegisterTools(s *mcp.Server) {
-	// --- Core File & Discovery ---
+	h.registerCoreTools(s)
+	h.registerGraphTools(s)
+	h.registerDependencyTools(s)
+	h.registerHistoryTools(s)
+	h.registerMetricTools(s)
+	h.registerCoverageTools(s)
+	h.registerSecurityTools(s)
+	h.registerContextTools(s)
+	h.registerEditTools(s)
+	h.registerExecutionTools(s)
+	h.registerMemoryTools(s)
+}
+
+func (h *Handler) registerCoreTools(s *mcp.Server) {
 	s.AddTool(h.initIndexTool(), h.HandleInitIndex)
 	// Alias for project init
 	initProject := h.initIndexTool()
@@ -28,8 +41,9 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.readFileTool(), h.HandleReadFile)
 	s.AddTool(h.searchCodeTool(), h.HandleSearchCode)
 	s.AddTool(h.getArchitectureMapTool(), h.HandleGetArchitectureMap)
+}
 
-	// --- Relationship & Graph ---
+func (h *Handler) registerGraphTools(s *mcp.Server) {
 	s.AddTool(h.getCallGraphTool(), h.HandleGetCallGraph)
 	s.AddTool(h.getReverseCallGraphTool(), h.HandleGetReverseCallGraph)
 	s.AddTool(h.getImportGraphTool(), h.HandleGetImportGraph)
@@ -37,56 +51,65 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.getSymbolDefinitionTool(), h.HandleGetSymbolDefinition)
 	s.AddTool(h.findImplementationsTool(), h.HandleFindImplementations)
 	s.AddTool(h.getTypeHierarchyTool(), h.HandleGetTypeHierarchy)
+}
 
-	// --- Dependency Analysis ---
+func (h *Handler) registerDependencyTools(s *mcp.Server) {
 	s.AddTool(h.analyzeUnusedImportsTool(), h.HandleAnalyzeUnusedImports)
 	s.AddTool(h.detectCircularDependenciesTool(), h.HandleDetectCircularDependencies)
 	s.AddTool(h.getDependencyImpactTool(), h.HandleGetDependencyImpact)
+}
 
-	// --- Git & History ---
+func (h *Handler) registerHistoryTools(s *mcp.Server) {
 	s.AddTool(h.analyzeGitHistoryTool(), h.HandleAnalyzeGitHistory)
 	s.AddTool(h.getFileBlameTool(), h.HandleGetFileBlame)
 	s.AddTool(h.getCommitImpactTool(), h.HandleGetCommitImpact)
 	s.AddTool(h.trackCodeOwnershipTool(), h.HandleTrackCodeOwnership)
 	s.AddTool(h.getFileHistoryTool(), h.HandleGetFileHistory)
 	s.AddTool(h.getChangeLogTool(), h.HandleGetChangeLog)
+}
 
-	// --- Quality & Metrics ---
+func (h *Handler) registerMetricTools(s *mcp.Server) {
 	s.AddTool(h.getCodeMetricsTool(), h.HandleGetCodeMetrics)
 	s.AddTool(h.findSimilarCodeTool(), h.HandleFindSimilarCode)
 	s.AddTool(h.getCloneGroupsTool(), h.HandleGetCloneGroups)
 	s.AddTool(h.suggestRefactoringTool(), h.HandleSuggestRefactoring)
+}
 
-	// --- Coverage ---
+func (h *Handler) registerCoverageTools(s *mcp.Server) {
 	s.AddTool(h.importCoverageReportTool(), h.HandleImportCoverageReport)
 	s.AddTool(h.getTestCoverageTool(), h.HandleGetTestCoverage)
 	s.AddTool(h.findUntestedFunctionsTool(), h.HandleFindUntestedFunctions)
 	s.AddTool(h.mapTestsToSourceTool(), h.HandleMapTestsToSource)
+}
 
-	// --- Security ---
+func (h *Handler) registerSecurityTools(s *mcp.Server) {
 	s.AddTool(h.scanCodeTool(), h.HandleScanCode)
+}
 
-	// --- Context & LLM Optimization ---
+func (h *Handler) registerContextTools(s *mcp.Server) {
 	s.AddTool(h.summarizeCodebaseTool(), h.HandleSummarizeCodebase)
 	s.AddTool(h.getRelevantContextTool(), h.HandleGetRelevantContext)
 	s.AddTool(h.optimizeContextForQueryTool(), h.HandleOptimizeContextForQuery)
 	s.AddTool(h.compressCodeTool(), h.HandleCompressCode)
 	s.AddTool(h.estimateTokenCostTool(), h.HandleEstimateTokenCost)
+}
 
-	// --- Code Editing ---
+func (h *Handler) registerEditTools(s *mcp.Server) {
 	s.AddTool(h.editFileTool(), h.HandleEditFile)
 	s.AddTool(h.applyPatchTool(), h.HandleApplyPatch)
 	s.AddTool(h.previewPatchTool(), h.HandlePreviewPatch)
+}
 
-	// --- Execution & Diagnostic ---
+func (h *Handler) registerExecutionTools(s *mcp.Server) {
 	s.AddTool(h.runTestsTool(), h.HandleRunTests)
 	s.AddTool(h.runLinterTool(), h.HandleRunLinter)
 	s.AddTool(h.getDiagnosticsTool(), h.HandleGetDiagnostics)
 	s.AddTool(h.getHoverInfoTool(), h.HandleGetHoverInfo)
 	s.AddTool(h.gotoDefinitionLSPTool(), h.HandleGotoDefinitionLSP)
 	s.AddTool(h.getCompletionsTool(), h.HandleGetCompletions)
+}
 
-	// --- Memory Engine ---
+func (h *Handler) registerMemoryTools(s *mcp.Server) {
 	s.AddTool(h.checkpointMemoryTool(), h.HandleCheckpointMemory)
 	s.AddTool(h.searchAdvancedMemoryTool(), h.HandleSearchAdvancedMemory)
 	s.AddTool(h.getProjectTimelineTool(), h.HandleGetProjectTimeline)

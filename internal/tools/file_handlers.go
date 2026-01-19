@@ -29,7 +29,7 @@ func (h *Handler) HandleListFiles(ctx context.Context, req *mcp.CallToolRequest)
 		ProjectID string `json:"project_id"`
 		Pattern   string `json:"pattern"`
 	}
-	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+	if err := requireArgs(req, &args); err != nil {
 		return nil, err
 	}
 
@@ -95,7 +95,7 @@ func (h *Handler) HandleReadFile(ctx context.Context, req *mcp.CallToolRequest) 
 		EndLine   int    `json:"end_line"`
 		Details   string `json:"details"`
 	}
-	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+	if err := requireArgs(req, &args); err != nil {
 		return nil, err
 	}
 

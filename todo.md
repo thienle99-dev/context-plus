@@ -43,8 +43,90 @@ Tài liệu này tập trung vào **enhance & refactor** cho codebase hiện t�
   - Đảm bảo tất cả `Handle*` dùng chung pattern (context, logging, error).
 - [ ] **Context & cancellation**
   - Thread `context.Context` từ MCP server xuống các tầng `indexer`, `store`, `optimization` để có thể cancel long-running operations.
-- [ ] **Grouping & discoverability**
+- [x] **Grouping & discoverability**
   - Gom các tool definition theo domain (search, graph, dependency, security, memory, execution, context optimization, LSP) trong các file riêng thay vì một khối lớn khó nhìn.
+
+### 2.1. Missing Agent Efficiency Tools (P0 - Critical)
+
+Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** bằng cách giảm số lần gọi tool và tăng parallelization:
+
+- [ ] **`batch_execute_tools`** - Batch Operations
+  - Cho phép agent gọi nhiều tools cùng lúc với một request.
+  - Input: `[{tool: "search_code", args: {...}}, {tool: "get_symbol_references", args: {...}}]`
+  - Output: `[{tool, result, error}, ...]` với kết quả từng tool.
+  - Lợi ích: Giảm latency từ N round-trips xuống 1, đặc biệt khi agent cần gather nhiều thông tin.
+
+- [ ] **`execute_workflow`** - Workflow Orchestration
+  - Định nghĩa workflow template (JSON/YAML) với các bước và dependencies.
+  - Ví dụ: `["init_index", "summarize_codebase", "get_architecture_map"]` với auto-retry và error handling.
+  - Hỗ trợ conditional steps (`if`, `when`) và parallel execution.
+  - Lợi ích: Agent không cần tự orchestrate nhiều bước, giảm token usage và errors.
+
+- [ ] **`suggest_next_tools`** - Smart Tool Suggestions
+  - Dựa trên query/context hiện tại, suggest các tools phù hợp tiếp theo.
+  - Input: `query`, `current_context`, `recent_tools`
+  - Output: `[{tool, reason, confidence}, ...]` với ranking.
+  - Lợi ích: Agent biết nên dùng tool nào tiếp theo thay vì phải "đoán mò".
+
+- [ ] **`get_tool_status`** - Progress Tracking
+  - Track progress của long-running operations (indexing, large searches, batch operations).
+  - Input: `operation_id` hoặc `project_id`
+  - Output: `{status, progress_percent, current_step, estimated_time_remaining}`
+  - Lợi ích: Agent biết khi nào operation hoàn thành, tránh polling không cần thiết.
+
+- [ ] **`cache_query_result` / `get_cached_result`** - Result Caching
+  - Cache kết quả của các queries phổ biến (search, context optimization, metrics).
+  - Input: `query_hash`, `cache_ttl` (time-to-live)
+  - Output: Cached result nếu còn valid, hoặc `null` nếu expired.
+  - Lợi ích: Tránh tính toán lại cho queries giống nhau trong cùng session.
+
+- [ ] **`multi_file_operation`** - Multi-file Operations
+  - Thực hiện operation trên nhiều files cùng lúc (read, compress, get_symbols, get_diagnostics).
+  - Input: `operation`, `file_paths[]`, `options`
+  - Output: `{file_path: result, ...}` với error handling per-file.
+  - Lợi ích: Giảm số lần gọi tool khi agent cần xử lý nhiều files.
+
+- [ ] **`plan_query_execution`** - Query Planning
+  - Phân tích query phức tạp và suggest execution plan tối ưu.
+  - Input: `query` (ví dụ: "Find all functions that call X and are not tested")
+  - Output: `{steps: [{tool, args, estimated_tokens}, ...], total_estimated_tokens, parallelizable: bool}`
+  - Lợi ích: Agent biết trước cost và có thể optimize execution plan.
+
+- [ ] **`chain_tool_results`** - Context Chaining
+  - Chain kết quả từ tool này làm input cho tool khác tự động.
+  - Input: `[{tool, args}, ...]` với `use_previous_result: true`
+  - Output: Final result với intermediate results được pass qua.
+  - Lợi ích: Giảm token usage khi agent cần chain nhiều tools (ví dụ: search → read → analyze).
+
+- [ ] **`parallel_search`** - Parallel Multi-query Search
+  - Thực hiện nhiều searches cùng lúc (text + semantic + symbol) và merge results.
+  - Input: `queries[]`, `modes[]` (keyword/semantic/symbol)
+  - Output: Merged và ranked results từ tất cả queries.
+  - Lợi ích: Agent không cần gọi nhiều lần `search_code` với các modes khác nhau.
+
+- [ ] **`auto_retry_with_fallback`** - Smart Retry Logic
+  - Tự động retry failed operations với exponential backoff và fallback strategies.
+  - Input: `tool`, `args`, `max_retries`, `fallback_tool` (optional)
+  - Output: Result từ retry hoặc fallback.
+  - Lợi ích: Giảm manual retry logic trong agent, tăng reliability.
+
+- [ ] **`get_project_health`** - Quick Health Check
+  - Trả về health status của project (indexing status, errors, warnings, metrics summary).
+  - Input: `project_id`
+  - Output: `{index_status, error_count, last_index_time, metrics_summary}`
+  - Lợi ích: Agent biết ngay project có sẵn sàng để query hay cần re-index.
+
+- [ ] **`smart_file_discovery`** - Intelligent File Discovery
+  - Suggest files liên quan đến query mà không cần đọc hết codebase.
+  - Input: `query`, `max_files`
+  - Output: `[{file_path, relevance_score, reason}, ...]`
+  - Lợi ích: Agent biết nên đọc files nào trước, giảm token usage.
+
+- [ ] **`estimate_operation_cost`** - Cost Estimation
+  - Estimate token cost và execution time cho một operation trước khi chạy.
+  - Input: `tool`, `args`, `project_id`
+  - Output: `{estimated_tokens, estimated_time_ms, complexity_score}`
+  - Lợi ích: Agent có thể quyết định có nên chạy operation hay không dựa trên cost.
 
 ---
 
