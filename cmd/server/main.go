@@ -10,6 +10,7 @@ import (
 
 	"github.com/context-plus/server/internal/api"
 	"github.com/context-plus/server/internal/core/workspace"
+	"github.com/context-plus/server/internal/embeddings"
 	"github.com/context-plus/server/internal/logger"
 	"github.com/context-plus/server/internal/tools"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -25,9 +26,6 @@ func main() {
 		if err != nil {
 			log.Fatalf("Failed to get executable path: %v", err)
 		}
-
-		// If running with "go run", the executable might be in a temp dir.
-		// Ideally we'd want the user to build it first, but for now we'll just use the executable path.
 
 		fmt.Printf(`{
   "mcpServers": {
@@ -69,6 +67,12 @@ func main() {
 
 	handler := tools.NewHandler(manager)
 
+	// Global embedder for the handler
+	apiKey := os.Getenv("OPENAI_API_KEY")
+	if apiKey != "" {
+		handler.Embedder = embeddings.NewOpenAIEmbedder(apiKey)
+	}
+
 	// Start HTTP API server in background
 	apiServer := api.NewServer(manager, *apiPort)
 	go func() {
@@ -92,7 +96,7 @@ func main() {
 	logger.Info("Starting MCP server")
 	// stdio transport
 	if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
-		logger.Error("MCP server error", map[string]interface{}{"error": err.Error()})
-		log.Printf("Server error: %v", err)
+		logger.Error("MCP server execution failed", map[string]interface{}{"error": err.Error()})
+		fmt.Fprintf(os.Stderr, "MCP Server Error: %v\n", err)
 	}
 }

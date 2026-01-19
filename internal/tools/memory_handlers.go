@@ -225,9 +225,19 @@ func (h *Handler) searchAdvancedMemoryTool() *mcp.Tool {
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"project_id": map[string]interface{}{"type": "string"},
-				"query":      map[string]interface{}{"type": "string"},
-				"limit":      map[string]interface{}{"type": "integer", "default": 5},
+				"project_id": map[string]interface{}{
+					"type":        "string",
+					"description": "Project identifier",
+				},
+				"query": map[string]interface{}{
+					"type":        "string",
+					"description": "Query or question about agent activity",
+				},
+				"limit": map[string]interface{}{
+					"type":        "integer",
+					"description": "Maximum results (default: 5)",
+					"default":     5,
+				},
 			},
 			"required": []string{"project_id", "query"},
 		},
@@ -274,8 +284,14 @@ func (h *Handler) getProjectTimelineTool() *mcp.Tool {
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"project_id": map[string]interface{}{"type": "string"},
-				"session_id": map[string]interface{}{"type": "string"},
+				"project_id": map[string]interface{}{
+					"type":        "string",
+					"description": "Project identifier",
+				},
+				"session_id": map[string]interface{}{
+					"type":        "string",
+					"description": "Session UUID",
+				},
 			},
 			"required": []string{"project_id", "session_id"},
 		},
@@ -311,6 +327,18 @@ func (h *Handler) checkpointMemoryTool() *mcp.Tool {
 		Description: "Trigger automated ingestion and processing of recent dev activity",
 		InputSchema: map[string]interface{}{
 			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{
+					"type":        "string",
+					"description": "Project identifier",
+				},
+				"limit": map[string]interface{}{
+					"type":        "integer",
+					"description": "Maximum commits to process (default: 5)",
+					"default":     5,
+				},
+			},
+			"required": []string{"project_id"},
 		},
 	}
 }
