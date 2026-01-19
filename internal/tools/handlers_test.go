@@ -217,7 +217,7 @@ func TestFileHandlers(t *testing.T) {
 	_ = os.MkdirAll(projectRoot, 0755)
 	_ = os.WriteFile(filepath.Join(projectRoot, "a.go"), []byte("package test\n\nfunc A() {}"), 0644)
 
-	_, _ = h.Manager.InitProject(projectRoot, "test-files")
+	_, _ = h.Manager.InitProject(projectRoot, "test-files", false)
 
 	t.Run("list_files", func(t *testing.T) {
 		argsBytes, _ := json.Marshal(map[string]interface{}{"project_id": "test-files"})
@@ -258,7 +258,7 @@ func TestHistoryHandlers(t *testing.T) {
 
 	projectRoot := filepath.Join(tmpDir, "test-history")
 	_ = os.MkdirAll(projectRoot, 0755)
-	_, _ = h.Manager.InitProject(projectRoot, "test-history")
+	_, _ = h.Manager.InitProject(projectRoot, "test-history", false)
 
 	t.Run("get_change_log", func(t *testing.T) {
 		argsBytes, _ := json.Marshal(map[string]interface{}{"project_id": "test-history"})
@@ -281,7 +281,7 @@ func TestCoverageHandlers(t *testing.T) {
 
 	projectRoot := filepath.Join(tmpDir, "test-coverage")
 	_ = os.MkdirAll(projectRoot, 0755)
-	_, _ = h.Manager.InitProject(projectRoot, "test-coverage")
+	_, _ = h.Manager.InitProject(projectRoot, "test-coverage", false)
 
 	t.Run("get_test_coverage", func(t *testing.T) {
 		argsBytes, _ := json.Marshal(map[string]interface{}{"project_id": "test-coverage"})
@@ -301,7 +301,7 @@ func TestMemoryHandlers(t *testing.T) {
 
 	projectRoot := filepath.Join(tmpDir, "test-memory")
 	_ = os.MkdirAll(projectRoot, 0755)
-	_, _ = h.Manager.InitProject(projectRoot, "test-memory")
+	_, _ = h.Manager.InitProject(projectRoot, "test-memory", false)
 
 	t.Run("store_retrieve_memory", func(t *testing.T) {
 		storeArgs, _ := json.Marshal(map[string]interface{}{"project_id": "test-memory", "key": "k1", "value": "v1"})

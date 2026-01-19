@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/context-plus/server/internal/fs"
 	"github.com/context-plus/server/internal/git"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -125,7 +126,17 @@ func (h *Handler) HandleGetFileBlame(ctx context.Context, req *mcp.CallToolReque
 		return nil, fmt.Errorf("not a git repository: %s", p.RootPath)
 	}
 
-	blame, err := gitClient.GetBlame(args.FilePath)
+	// Normalize and get relative path
+	absPath, err := fs.NormalizePath(p.RootPath, args.FilePath)
+	if err != nil {
+		return nil, err
+	}
+	relPath, err := fs.RelPath(p.RootPath, absPath)
+	if err != nil {
+		return nil, err
+	}
+
+	blame, err := gitClient.GetBlame(relPath)
 	if err != nil {
 		return nil, err
 	}
@@ -185,8 +196,13 @@ func (h *Handler) HandleGetCommitImpact(ctx context.Context, req *mcp.CallToolRe
 		return nil, err
 	}
 
+	shortHash := args.CommitHash
+	if len(shortHash) > 8 {
+		shortHash = shortHash[:8]
+	}
+
 	message := fmt.Sprintf("Commit %s affected %d files (%d insertions, %d deletions)",
-		args.CommitHash[:8], len(impact.FilesAffected), impact.Insertions, impact.Deletions)
+		shortHash, len(impact.FilesAffected), impact.Insertions, impact.Deletions)
 
 	out, _ := json.MarshalIndent(impact, "", "  ")
 	return &mcp.CallToolResult{
@@ -238,7 +254,17 @@ func (h *Handler) HandleTrackCodeOwnership(ctx context.Context, req *mcp.CallToo
 		return nil, fmt.Errorf("not a git repository: %s", p.RootPath)
 	}
 
-	ownership, err := gitClient.TrackCodeOwnership(args.FilePath)
+	// Normalize and get relative path
+	absPath, err := fs.NormalizePath(p.RootPath, args.FilePath)
+	if err != nil {
+		return nil, err
+	}
+	relPath, err := fs.RelPath(p.RootPath, absPath)
+	if err != nil {
+		return nil, err
+	}
+
+	ownership, err := gitClient.TrackCodeOwnership(relPath)
 	if err != nil {
 		return nil, err
 	}
