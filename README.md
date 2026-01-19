@@ -59,8 +59,38 @@ Add the following to your MCP client configuration (e.g., `claude_desktop_config
     }
   }
 }
-}
 ```
+
+### Antigravity / Codex: Add as a Skill
+
+You can expose this MCP server to **Antigravity / Codex** as a skill.
+
+1. **Build the binary** (see build section above) and note the absolute path, for example:
+
+   ```text
+   C:\Users\HP\Documents\ps\context-plus\context-plus.exe
+   ```
+
+2. **Create a new skill directory** under your Codex skills folder (example):
+
+   ```text
+   %CODEX_HOME%\\skills\\context-plus\\
+   ```
+
+3. **Define the skill manifest** (for example `skill.json`) pointing to the MCP server:
+
+   ```json
+   {
+     "name": "context-plus",
+     "type": "mcp",
+     "command": "C:\\\\Users\\\\HP\\\\Documents\\\\ps\\\\context-plus\\\\context-plus.exe",
+     "args": [],
+     "description": "Project Intelligence Engine: indexing, search, code graphs, security, and context optimization.",
+     "categories": ["code-intel", "search", "security", "context-optimization"]
+   }
+   ```
+
+4. **Reload / restart Antigravity** so it discovers the new skill, then enable the `context-plus` skill in your workspace.
 
 ## 📖 Usage Guide
 
@@ -384,6 +414,40 @@ See `plan.md` for detailed architecture and future plans.
 - **Full Usage Guide:** See `.cursorrules` for Cursor IDE integration
 - **Detailed Documentation:** See `CONTEXT_PLUS_GUIDE.md` for comprehensive examples
 - **Implementation Details:** See `DEPENDENCY_ANALYSIS.md` for technical architecture
+
+### Cursor IDE Rules Example
+
+To get the best results in **Cursor**, add a rule block like this to your `.cursorrules`:
+
+```markdown
+# Context Plus MCP Server Rules
+
+## Initialization
+
+- Always run `init_index` before using other Context Plus tools
+- Use absolute paths for `root_path`
+- `project_id` should be descriptive (e.g., "my-app", "backend-service")
+
+## Token Optimization (CRITICAL)
+
+- For code analysis queries, ALWAYS use context optimization tools:
+  - `optimize_context_for_query` – Smart filtering based on query
+  - `get_relevant_context` – Retrieve only relevant code
+  - `compress_code` – Reduce tokens by removing comments/whitespace
+- Set appropriate `max_tokens` based on query complexity:
+  - Quick questions: 1000–2000 tokens
+  - Detailed analysis: 3000–5000 tokens
+  - Comprehensive: 8000–10000 tokens
+- Use `estimate_token_cost` before processing large file sets
+
+## Best Practices
+
+1. Initialize once per session
+2. Use optimization for queries > 1000 tokens
+3. Estimate costs before bulk operations
+4. Match tool to task (see categories in README)
+5. Use compression levels: minimal (30%), moderate (50%), aggressive (70%)
+```
 
 ## 🤝 Contributing
 
