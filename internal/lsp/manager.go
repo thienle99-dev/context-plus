@@ -2,7 +2,9 @@ package lsp
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"sync"
 )
 
@@ -46,7 +48,29 @@ func (m *Manager) GetClient(lang string) (*Client, error) {
 	}
 
 	path, err := exec.LookPath(cmd)
-	if err != nil {
+	if err != nil && lang == "go" {
+		// Try to find gopls in GOPATH/bin or HOME/go/bin
+		commonPaths := []string{}
+		if gopath := os.Getenv("GOPATH"); gopath != "" {
+			commonPaths = append(commonPaths, filepath.Join(gopath, "bin", "gopls.exe"), filepath.Join(gopath, "bin", "gopls"))
+		}
+		if home, err := os.UserHomeDir(); err == nil {
+			commonPaths = append(commonPaths, filepath.Join(home, "go", "bin", "gopls.exe"), filepath.Join(home, "go", "bin", "gopls"))
+		}
+
+		found := false
+		for _, p := range commonPaths {
+			if _, err := os.Stat(p); err == nil {
+				path = p
+				found = true
+				break
+			}
+		}
+
+		if !found {
+			return nil, fmt.Errorf("%s not found in PATH or standard locations: %w", cmd, err)
+		}
+	} else if err != nil {
 		return nil, fmt.Errorf("%s not found in PATH: %w", cmd, err)
 	}
 

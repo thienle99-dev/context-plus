@@ -43,7 +43,6 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.listFilesTool(), h.HandleListFiles)
 	s.AddTool(h.readFileTool(), h.HandleReadFile)
 	s.AddTool(h.searchCodeTool(), h.HandleSearchCode)
-	s.AddTool(h.readFileSymbolsTool(), h.HandleReadFileSymbols)
 	s.AddTool(h.getArchitectureMapTool(), h.HandleGetArchitectureMap)
 
 	// --- Relationship & Graph ---

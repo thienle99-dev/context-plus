@@ -24,10 +24,16 @@ func NormalizePath(root, path string) (string, error) {
 		absPath = filepath.Clean(absPath)
 	}
 
-	// Ensure absPath is within absRoot
-	// We add a separator to ensure we don't match /root-sibling as inside /root
-	cleanRoot := filepath.Clean(absRoot)
-	if !strings.HasPrefix(absPath, cleanRoot+string(os.PathSeparator)) && absPath != cleanRoot {
+	// Check if absPath is within absRoot using Rel
+	rel, err := filepath.Rel(absRoot, absPath)
+	if err != nil {
+		return "", fmt.Errorf("failed to calculate relative path: %w", err)
+	}
+
+	// If relative path starts with ".." it means it's outside
+	// Note: on Windows, Rel might return error if on different drives, which is good.
+	// Also ensure we don't allow just ".." as a name if it somehow happens (unlikely with Clean)
+	if strings.HasPrefix(rel, "..") || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
 		return "", fmt.Errorf("path %s is outside project root %s", path, root)
 	}
 
@@ -37,4 +43,15 @@ func NormalizePath(root, path string) (string, error) {
 // RelPath returns the path relative to root.
 func RelPath(root, absPath string) (string, error) {
 	return filepath.Rel(root, absPath)
+}
+
+// SplitLines splits a string into lines, handling various line endings.
+func SplitLines(s string) []string {
+	// Normalize \r\n to \n, then split
+	return strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+}
+
+// JoinLines joins lines with newline characters.
+func JoinLines(lines []string) string {
+	return strings.Join(lines, "\n")
 }
