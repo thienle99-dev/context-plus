@@ -18,6 +18,7 @@ func NewHandler(m *workspace.Manager) *Handler {
 // RegisterTools registers all tools with the server
 func (h *Handler) RegisterTools(s *mcp.Server) {
 	h.registerCoreTools(s)
+	h.registerEfficiencyTools(s)
 	h.registerGraphTools(s)
 	h.registerDependencyTools(s)
 	h.registerHistoryTools(s)
@@ -118,4 +119,12 @@ func (h *Handler) registerMemoryTools(s *mcp.Server) {
 	s.AddTool(h.searchMemoryTool(), h.HandleSearchMemory)
 	s.AddTool(h.logDecisionTool(), h.HandleLogDecision)
 	s.AddTool(h.getDecisionLogTool(), h.HandleGetDecisionLog)
+}
+
+func (h *Handler) registerEfficiencyTools(s *mcp.Server) {
+	s.AddTool(h.batchExecuteToolsTool(), h.HandleBatchExecuteTools)
+	s.AddTool(h.suggestNextToolsTool(), h.HandleSuggestNextTools)
+	s.AddTool(h.getToolStatusTool(), h.HandleGetToolStatus)
+	s.AddTool(h.cacheQueryResultTool(), h.HandleCacheQueryResult)
+	s.AddTool(h.getCachedResultTool(), h.HandleGetCachedResult)
 }

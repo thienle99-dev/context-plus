@@ -50,7 +50,7 @@ Tài liệu này tập trung vào **enhance & refactor** cho codebase hiện t�
 
 Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** bằng cách giảm số lần gọi tool và tăng parallelization:
 
-- [ ] **`batch_execute_tools`** - Batch Operations
+- [x] **`batch_execute_tools`** - Batch Operations
   - Cho phép agent gọi nhiều tools cùng lúc với một request.
   - Input: `[{tool: "search_code", args: {...}}, {tool: "get_symbol_references", args: {...}}]`
   - Output: `[{tool, result, error}, ...]` với kết quả từng tool.
@@ -62,19 +62,19 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
   - Hỗ trợ conditional steps (`if`, `when`) và parallel execution.
   - Lợi ích: Agent không cần tự orchestrate nhiều bước, giảm token usage và errors.
 
-- [ ] **`suggest_next_tools`** - Smart Tool Suggestions
+- [x] **`suggest_next_tools`** - Smart Tool Suggestions
   - Dựa trên query/context hiện tại, suggest các tools phù hợp tiếp theo.
   - Input: `query`, `current_context`, `recent_tools`
   - Output: `[{tool, reason, confidence}, ...]` với ranking.
   - Lợi ích: Agent biết nên dùng tool nào tiếp theo thay vì phải "đoán mò".
 
-- [ ] **`get_tool_status`** - Progress Tracking
+- [x] **`get_tool_status`** - Progress Tracking
   - Track progress của long-running operations (indexing, large searches, batch operations).
   - Input: `operation_id` hoặc `project_id`
   - Output: `{status, progress_percent, current_step, estimated_time_remaining}`
   - Lợi ích: Agent biết khi nào operation hoàn thành, tránh polling không cần thiết.
 
-- [ ] **`cache_query_result` / `get_cached_result`** - Result Caching
+- [x] **`cache_query_result` / `get_cached_result`** - Result Caching
   - Cache kết quả của các queries phổ biến (search, context optimization, metrics).
   - Input: `query_hash`, `cache_ttl` (time-to-live)
   - Output: Cached result nếu còn valid, hoặc `null` nếu expired.
