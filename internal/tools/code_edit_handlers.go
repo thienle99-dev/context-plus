@@ -15,187 +15,101 @@ import (
 
 // --- Tool Definitions ---
 
-func (h *Handler) replaceLinesCodeTool() *mcp.Tool {
+func (h *Handler) editFileTool() *mcp.Tool {
 	return &mcp.Tool{
-		Name:        "replace_lines_code",
-		Description: "Replace a range of lines in a file with new code.",
+		Name:        "edit_file",
+		Description: "Perform line-based edits on a file (replace, insert, delete, etc.)",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"project_id": map[string]interface{}{"type": "string"},
 				"file_path":  map[string]interface{}{"type": "string"},
-				"start_line": map[string]interface{}{"type": "integer", "minimum": 1},
-				"end_line":   map[string]interface{}{"type": "integer", "minimum": 1},
-				"new_code":   map[string]interface{}{"type": "string"},
+				"action": map[string]interface{}{
+					"type":        "string",
+					"enum":        []string{"replace", "insert_before", "insert_after", "delete", "append", "prepend"},
+					"description": "The type of edit to perform",
+				},
+				"start_line":  map[string]interface{}{"type": "integer", "description": "Starting line for replace/delete"},
+				"end_line":    map[string]interface{}{"type": "integer", "description": "Ending line for replace/delete"},
+				"target_line": map[string]interface{}{"type": "integer", "description": "Target line for insert actions"},
+				"content":     map[string]interface{}{"type": "string", "description": "New content for replace/insert/append/prepend"},
 			},
-			"required": []string{"file_path", "start_line", "end_line", "new_code"},
+			"required": []string{"file_path", "action"},
 		},
 	}
 }
 
-func (h *Handler) insertLinesBeforeTool() *mcp.Tool {
-	return &mcp.Tool{
-		Name:        "insert_lines_before",
-		Description: "Insert lines before a specific line number.",
-		InputSchema: map[string]interface{}{
-			"type": "object",
-			"properties": map[string]interface{}{
-				"project_id": map[string]interface{}{"type": "string"},
-				"file_path":  map[string]interface{}{"type": "string"},
-				"line":       map[string]interface{}{"type": "integer", "minimum": 1},
-				"lines":      map[string]interface{}{"type": "string"},
-			},
-			"required": []string{"file_path", "line", "lines"},
-		},
-	}
-}
-
-func (h *Handler) insertLinesAfterTool() *mcp.Tool {
-	return &mcp.Tool{
-		Name:        "insert_lines_after",
-		Description: "Insert lines after a specific line number.",
-		InputSchema: map[string]interface{}{
-			"type": "object",
-			"properties": map[string]interface{}{
-				"project_id": map[string]interface{}{"type": "string"},
-				"file_path":  map[string]interface{}{"type": "string"},
-				"line":       map[string]interface{}{"type": "integer", "minimum": 1},
-				"lines":      map[string]interface{}{"type": "string"},
-			},
-			"required": []string{"file_path", "line", "lines"},
-		},
-	}
-}
-
-func (h *Handler) deleteLinesTool() *mcp.Tool {
-	return &mcp.Tool{
-		Name:        "delete_lines",
-		Description: "Delete a range of lines from a file.",
-		InputSchema: map[string]interface{}{
-			"type": "object",
-			"properties": map[string]interface{}{
-				"project_id": map[string]interface{}{"type": "string"},
-				"file_path":  map[string]interface{}{"type": "string"},
-				"start_line": map[string]interface{}{"type": "integer", "minimum": 1},
-				"end_line":   map[string]interface{}{"type": "integer", "minimum": 1},
-			},
-			"required": []string{"file_path", "start_line", "end_line"},
-		},
-	}
-}
-
-func (h *Handler) replaceLineMatchingPatternTool() *mcp.Tool {
-	return &mcp.Tool{
-		Name:        "replace_line_matching_pattern",
-		Description: "Replace matches of a regex pattern with a replacement string.",
-		InputSchema: map[string]interface{}{
-			"type": "object",
-			"properties": map[string]interface{}{
-				"project_id":  map[string]interface{}{"type": "string"},
-				"file_path":   map[string]interface{}{"type": "string"},
-				"pattern":     map[string]interface{}{"type": "string"},
-				"replacement": map[string]interface{}{"type": "string"},
-			},
-			"required": []string{"file_path", "pattern", "replacement"},
-		},
-	}
-}
-
-func (h *Handler) deleteLinesMatchingPatternTool() *mcp.Tool {
-	return &mcp.Tool{
-		Name:        "delete_lines_matching_pattern",
-		Description: "Delete lines that match a regex pattern.",
-		InputSchema: map[string]interface{}{
-			"type": "object",
-			"properties": map[string]interface{}{
-				"project_id": map[string]interface{}{"type": "string"},
-				"file_path":  map[string]interface{}{"type": "string"},
-				"pattern":    map[string]interface{}{"type": "string"},
-			},
-			"required": []string{"file_path", "pattern"},
-		},
-	}
-}
-
-func (h *Handler) appendLinesTool() *mcp.Tool {
-	return &mcp.Tool{
-		Name:        "append_lines",
-		Description: "Append lines to the end of a file.",
-		InputSchema: map[string]interface{}{
-			"type": "object",
-			"properties": map[string]interface{}{
-				"project_id": map[string]interface{}{"type": "string"},
-				"file_path":  map[string]interface{}{"type": "string"},
-				"lines":      map[string]interface{}{"type": "string"},
-			},
-			"required": []string{"file_path", "lines"},
-		},
-	}
-}
-
-func (h *Handler) prependLinesTool() *mcp.Tool {
-	return &mcp.Tool{
-		Name:        "prepend_lines",
-		Description: "Prepend lines to the start of a file.",
-		InputSchema: map[string]interface{}{
-			"type": "object",
-			"properties": map[string]interface{}{
-				"project_id": map[string]interface{}{"type": "string"},
-				"file_path":  map[string]interface{}{"type": "string"},
-				"lines":      map[string]interface{}{"type": "string"},
-			},
-			"required": []string{"file_path", "lines"},
-		},
-	}
-}
-
-func (h *Handler) surroundLinesWithBlockTool() *mcp.Tool {
-	return &mcp.Tool{
-		Name:        "surround_lines_with_block",
-		Description: "Surround a range of lines with code blocks (before and after).",
-		InputSchema: map[string]interface{}{
-			"type": "object",
-			"properties": map[string]interface{}{
-				"project_id": map[string]interface{}{"type": "string"},
-				"file_path":  map[string]interface{}{"type": "string"},
-				"start_line": map[string]interface{}{"type": "integer", "minimum": 1},
-				"end_line":   map[string]interface{}{"type": "integer", "minimum": 1},
-				"before":     map[string]interface{}{"type": "string"},
-				"after":      map[string]interface{}{"type": "string"},
-			},
-			"required": []string{"file_path", "start_line", "end_line", "before", "after"},
-		},
-	}
-}
-
-// --- Handlers ---
-
-func (h *Handler) HandleReplaceLinesCode(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *Handler) HandleEditFile(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	var args struct {
-		ProjectID string `json:"project_id"`
-		FilePath  string `json:"file_path"`
-		StartLine int    `json:"start_line"`
-		EndLine   int    `json:"end_line"`
-		NewCode   string `json:"new_code"`
+		ProjectID  string `json:"project_id"`
+		FilePath   string `json:"file_path"`
+		Action     string `json:"action"`
+		StartLine  int    `json:"start_line"`
+		EndLine    int    `json:"end_line"`
+		TargetLine int    `json:"target_line"`
+		Content    string `json:"content"`
 	}
 	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
 		return nil, err
 	}
 
 	return h.modifyFileLines(args.ProjectID, args.FilePath, func(lines []string) ([]string, error) {
-		if args.StartLine < 1 || args.EndLine > len(lines) || args.StartLine > args.EndLine {
-			return nil, fmt.Errorf("invalid line range: %d-%d (file has %d lines)", args.StartLine, args.EndLine, len(lines))
-		}
+		switch args.Action {
+		case "replace":
+			if args.StartLine < 1 || args.EndLine > len(lines) || args.StartLine > args.EndLine {
+				return nil, fmt.Errorf("invalid line range: %d-%d", args.StartLine, args.EndLine)
+			}
+			newLines := strings.Split(args.Content, "\n")
+			result := append([]string{}, lines[:args.StartLine-1]...)
+			result = append(result, newLines...)
+			if args.EndLine < len(lines) {
+				result = append(result, lines[args.EndLine:]...)
+			}
+			return result, nil
 
-		newLines := strings.Split(args.NewCode, "\n")
-		// Join up to start, insert new, join after end
-		result := append([]string{}, lines[:args.StartLine-1]...)
-		result = append(result, newLines...)
+		case "insert_before":
+			if args.TargetLine < 1 || args.TargetLine > len(lines)+1 {
+				return nil, fmt.Errorf("invalid target line: %d", args.TargetLine)
+			}
+			newLines := strings.Split(args.Content, "\n")
+			result := append([]string{}, lines[:args.TargetLine-1]...)
+			result = append(result, newLines...)
+			result = append(result, lines[args.TargetLine-1:]...)
+			return result, nil
 
-		if args.EndLine < len(lines) {
-			result = append(result, lines[args.EndLine:]...)
+		case "insert_after":
+			if args.TargetLine < 0 || args.TargetLine > len(lines) {
+				return nil, fmt.Errorf("invalid target line: %d", args.TargetLine)
+			}
+			newLines := strings.Split(args.Content, "\n")
+			result := append([]string{}, lines[:args.TargetLine]...)
+			result = append(result, newLines...)
+			if args.TargetLine < len(lines) {
+				result = append(result, lines[args.TargetLine:]...)
+			}
+			return result, nil
+
+		case "delete":
+			if args.StartLine < 1 || args.EndLine > len(lines) || args.StartLine > args.EndLine {
+				return nil, fmt.Errorf("invalid line range: %d-%d", args.StartLine, args.EndLine)
+			}
+			result := append([]string{}, lines[:args.StartLine-1]...)
+			if args.EndLine < len(lines) {
+				result = append(result, lines[args.EndLine:]...)
+			}
+			return result, nil
+
+		case "append":
+			newLines := strings.Split(args.Content, "\n")
+			return append(lines, newLines...), nil
+
+		case "prepend":
+			newLines := strings.Split(args.Content, "\n")
+			return append(newLines, lines...), nil
+
+		default:
+			return nil, fmt.Errorf("unsupported action: %s", args.Action)
 		}
-		return result, nil
 	})
 }
 
