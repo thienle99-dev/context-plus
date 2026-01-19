@@ -189,197 +189,6 @@ func (h *Handler) HandleReplaceLinesCode(ctx context.Context, req *mcp.CallToolR
 	})
 }
 
-func (h *Handler) HandleInsertLinesBefore(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	var args struct {
-		FilePath string `json:"file_path"`
-		Line     int    `json:"line"`
-		Lines    string `json:"lines"`
-	}
-	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
-		return nil, err
-	}
-
-	return h.modifyFileLines(args.FilePath, func(lines []string) ([]string, error) {
-		if args.Line < 1 || args.Line > len(lines)+1 {
-			return nil, fmt.Errorf("invalid line number: %d", args.Line)
-		}
-
-		insertLines := strings.Split(args.Lines, "\n")
-		idx := args.Line - 1
-
-		result := append([]string{}, lines[:idx]...)
-		result = append(result, insertLines...)
-		result = append(result, lines[idx:]...)
-		return result, nil
-	})
-}
-
-func (h *Handler) HandleInsertLinesAfter(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	var args struct {
-		FilePath string `json:"file_path"`
-		Line     int    `json:"line"`
-		Lines    string `json:"lines"`
-	}
-	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
-		return nil, err
-	}
-
-	return h.modifyFileLines(args.FilePath, func(lines []string) ([]string, error) {
-		if args.Line < 0 || args.Line > len(lines) {
-			return nil, fmt.Errorf("invalid line number: %d", args.Line)
-		}
-
-		insertLines := strings.Split(args.Lines, "\n")
-		idx := args.Line
-
-		if idx > len(lines) {
-			idx = len(lines)
-		}
-
-		result := append([]string{}, lines[:idx]...)
-		result = append(result, insertLines...)
-		if idx < len(lines) {
-			result = append(result, lines[idx:]...)
-		}
-		return result, nil
-	})
-}
-
-func (h *Handler) HandleDeleteLines(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	var args struct {
-		FilePath  string `json:"file_path"`
-		StartLine int    `json:"start_line"`
-		EndLine   int    `json:"end_line"`
-	}
-	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
-		return nil, err
-	}
-
-	return h.modifyFileLines(args.FilePath, func(lines []string) ([]string, error) {
-		if args.StartLine < 1 || args.EndLine > len(lines) || args.StartLine > args.EndLine {
-			return nil, fmt.Errorf("invalid line range")
-		}
-
-		result := append([]string{}, lines[:args.StartLine-1]...)
-		if args.EndLine < len(lines) {
-			result = append(result, lines[args.EndLine:]...)
-		}
-		return result, nil
-	})
-}
-
-func (h *Handler) HandleReplaceLineMatchingPattern(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	var args struct {
-		FilePath    string `json:"file_path"`
-		Pattern     string `json:"pattern"`
-		Replacement string `json:"replacement"`
-	}
-	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
-		return nil, err
-	}
-
-	re, err := regexp.Compile(args.Pattern)
-	if err != nil {
-		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Invalid regex: %v", err)}}}, nil
-	}
-
-	return h.modifyFileLines(args.FilePath, func(lines []string) ([]string, error) {
-		var result []string
-		for _, line := range lines {
-			result = append(result, re.ReplaceAllString(line, args.Replacement))
-		}
-		return result, nil
-	})
-}
-
-func (h *Handler) HandleDeleteLinesMatchingPattern(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	var args struct {
-		FilePath string `json:"file_path"`
-		Pattern  string `json:"pattern"`
-	}
-	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
-		return nil, err
-	}
-
-	re, err := regexp.Compile(args.Pattern)
-	if err != nil {
-		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Invalid regex: %v", err)}}}, nil
-	}
-
-	return h.modifyFileLines(args.FilePath, func(lines []string) ([]string, error) {
-		var result []string
-		for _, line := range lines {
-			if !re.MatchString(line) {
-				result = append(result, line)
-			}
-		}
-		return result, nil
-	})
-}
-
-func (h *Handler) HandleAppendLines(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	var args struct {
-		FilePath string `json:"file_path"`
-		Lines    string `json:"lines"`
-	}
-	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
-		return nil, err
-	}
-
-	return h.modifyFileLines(args.FilePath, func(lines []string) ([]string, error) {
-		newLines := strings.Split(args.Lines, "\n")
-		return append(lines, newLines...), nil
-	})
-}
-
-func (h *Handler) HandlePrependLines(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	var args struct {
-		FilePath string `json:"file_path"`
-		Lines    string `json:"lines"`
-	}
-	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
-		return nil, err
-	}
-
-	return h.modifyFileLines(args.FilePath, func(lines []string) ([]string, error) {
-		newLines := strings.Split(args.Lines, "\n")
-		return append(newLines, lines...), nil
-	})
-}
-
-func (h *Handler) HandleSurroundLinesWithBlock(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	var args struct {
-		FilePath  string `json:"file_path"`
-		StartLine int    `json:"start_line"`
-		EndLine   int    `json:"end_line"`
-		Before    string `json:"before"`
-		After     string `json:"after"`
-	}
-	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
-		return nil, err
-	}
-
-	return h.modifyFileLines(args.FilePath, func(lines []string) ([]string, error) {
-		if args.StartLine < 1 || args.EndLine > len(lines) || args.StartLine > args.EndLine {
-			return nil, fmt.Errorf("invalid line range")
-		}
-
-		beforeLines := strings.Split(args.Before, "\n")
-		afterLines := strings.Split(args.After, "\n")
-
-		idxStart := args.StartLine - 1
-
-		result := append([]string{}, lines[:idxStart]...)
-		result = append(result, beforeLines...)
-		result = append(result, lines[idxStart:args.EndLine]...)
-		result = append(result, afterLines...)
-		if args.EndLine < len(lines) {
-			result = append(result, lines[args.EndLine:]...)
-		}
-		return result, nil
-	})
-}
-
 // Helper
 func (h *Handler) modifyFileLines(filePath string, modifier func([]string) ([]string, error)) (*mcp.CallToolResult, error) {
 	projects := h.Manager.ListProjects()
@@ -538,9 +347,6 @@ func (h *Handler) simpleApplyPatch(original string, patch string) (string, error
 
 		matches := hunkHeaderReq.FindStringSubmatch(line)
 		if matches == nil {
-			// Not a valid hunk header, maybe just a line starting with @@?
-			// Unified diffs require the format.
-			// Return error or skip? Better strict.
 			return "", fmt.Errorf("invalid hunk header at patch line %d: %s", i+1, line)
 		}
 
@@ -552,9 +358,6 @@ func (h *Handler) simpleApplyPatch(original string, patch string) (string, error
 			return "", fmt.Errorf("patch hunks out of order or overlapping at line %d (current %d)", oldStart, srcIdx+1)
 		}
 
-		// If copyEnd is beyond EOF, it might be an append? lines length is count.
-		// lines[0..len] are indices 0 to len-1.
-		// if oldStart = len+1, copyEnd = len. valid.
 		if copyEnd > len(lines) {
 			return "", fmt.Errorf("patch refers to line %d past EOF (%d)", oldStart, len(lines))
 		}
@@ -586,15 +389,8 @@ func (h *Handler) simpleApplyPatch(original string, patch string) (string, error
 				continue
 			}
 
-			// If we hit another header-like thing that is not @@ (e.g. diff --git), we stop?
-			// But we rely on @@ check above.
-
 			if op == ' ' {
 				if srcIdx < len(lines) {
-					// We verify match? Strict patching would.
-					// Fuzzy: we trust the line number mostly.
-					// Let's blindly trust line number for now to avoid "whitespace mismatch" blockers,
-					// but still increment srcIdx.
 					result = append(result, lines[srcIdx])
 					srcIdx++
 				}
@@ -605,9 +401,6 @@ func (h *Handler) simpleApplyPatch(original string, patch string) (string, error
 			} else if op == '+' {
 				result = append(result, content)
 			}
-			// If char is something else (maybe part of header?), we ignore or error.
-			// We treat it as context if space, else ignore?
-			// Standard diffs only have ' ', '+', '-', '\'
 
 			i++
 		}
