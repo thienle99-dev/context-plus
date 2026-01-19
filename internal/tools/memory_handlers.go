@@ -10,7 +10,6 @@ import (
 	"github.com/context-plus/server/internal/git"
 	"github.com/context-plus/server/internal/memory"
 	"github.com/context-plus/server/internal/store"
-	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -334,50 +333,18 @@ func (h *Handler) HandleCheckpointMemory(ctx context.Context, req *mcp.CallToolR
 		return nil, err
 	}
 
-	gitClient := git.NewGitClient(p.RootPath)
-	ingestor := memory.NewIngestor(p.Store, gitClient)
-
 	ai, ok := h.Embedder.(*embeddings.OpenAIEmbedder)
 	if !ok {
 		return nil, fmt.Errorf("advanced memory requires OpenAI embedder")
 	}
-	processor := memory.NewProcessor(p.Store, ai)
 
-	commits, err := ingestor.IngestNewCommits(args.ProjectID, args.Limit)
+	gitClient := git.NewGitClient(p.RootPath)
+	service := memory.NewCheckpointService(p.Store, ai, gitClient)
+
+	msg, err := service.RunCheckpoint(args.ProjectID, p.RootPath, args.Limit)
 	if err != nil {
 		return nil, err
 	}
 
-	if len(commits) == 0 {
-		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "Everything is up to date."}}}, nil
-	}
-
-	sessionID := uuid.New().String()
-	p.Store.CreateSession(store.MemorySession{
-		ID:          sessionID,
-		ProjectPath: p.RootPath,
-		SessionName: "Auto-Checkpoint",
-	})
-
-	var saved []store.Observation
-	for _, commit := range commits {
-		diff, _ := ingestor.GetRawCommitMemory(commit.Hash)
-		obs, err := p.Store.GetSession(commit.Hash) // Just checking if it exists
-		if err == nil && obs != nil {
-			continue
-		}
-
-		processed, err := processor.ProcessCommit(sessionID, commit, diff)
-		if err == nil {
-			saved = append(saved, *processed)
-		}
-	}
-
-	processor.SyncProjectHistory(p.RootPath, saved)
-
-	if len(commits) > 0 {
-		p.Store.SetMemory("last_indexed_commit_"+args.ProjectID, commits[0].Hash, "system")
-	}
-
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "Checkpoint finished."}}}, nil
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: msg}}}, nil
 }

@@ -14,6 +14,8 @@ import (
 	"github.com/context-plus/server/internal/store"
 )
 
+const ProjectHistoryFile = "PROJECT_HISTORY.md"
+
 type Processor struct {
 	store *store.Store
 	ai    *embeddings.OpenAIEmbedder
@@ -53,11 +55,7 @@ Return ONLY a JSON object with keys: type, title, narrative, tags (array of stri
 		return nil, fmt.Errorf("LLM summarization failed: %w", err)
 	}
 
-	// Clean JSON response (LLMs sometimes wrap in ```json)
-	jsonStr := strings.TrimSpace(response)
-	jsonStr = strings.TrimPrefix(jsonStr, "```json")
-	jsonStr = strings.TrimSuffix(jsonStr, "```")
-	jsonStr = strings.TrimSpace(jsonStr)
+	jsonStr := cleanLLMJSON(response)
 
 	var result ProcessedObservation
 	if err := json.Unmarshal([]byte(jsonStr), &result); err != nil {
@@ -96,15 +94,14 @@ func (p *Processor) SyncProjectHistory(projectPath string, observations []store.
 		return nil
 	}
 
-	historyPath := filepath.Join(projectPath, "PROJECT_HISTORY.md")
+	historyPath := filepath.Join(projectPath, ProjectHistoryFile)
 
 	f, err := os.OpenFile(historyPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
-		return fmt.Errorf("failed to open history file: %w", err)
+		return fmt.Errorf("failed to open history file %s: %w", historyPath, err)
 	}
 	defer f.Close()
 
-	// If file is new, add a header
 	info, err := f.Stat()
 	if err == nil && info.Size() == 0 {
 		f.WriteString("# 📜 Project History (Shadow Memory)\n\nThis file is automatically maintained by Antigravity-Mem.\n\n")
@@ -120,4 +117,11 @@ func (p *Processor) SyncProjectHistory(projectPath string, observations []store.
 	}
 
 	return nil
+}
+
+func cleanLLMJSON(response string) string {
+	res := strings.TrimSpace(response)
+	res = strings.TrimPrefix(res, "```json")
+	res = strings.TrimSuffix(res, "```")
+	return strings.TrimSpace(res)
 }

@@ -70,10 +70,21 @@ type CommitImpact struct {
 	Deletions     int      `json:"deletions"`
 }
 
-func (g *GitClient) IsGitRepo() bool {
-	cmd := exec.Command("git", "rev-parse", "--git-dir")
+func (g *GitClient) runCommand(args ...string) ([]byte, error) {
+	cmd := exec.Command("git", args...)
 	cmd.Dir = g.repoPath
-	err := cmd.Run()
+	output, err := cmd.Output()
+	if err != nil {
+		if exitErr, ok := err.(*exec.ExitError); ok {
+			return nil, fmt.Errorf("git %s failed: %s", args[0], string(exitErr.Stderr))
+		}
+		return nil, fmt.Errorf("git %s failed: %w", args[0], err)
+	}
+	return output, nil
+}
+
+func (g *GitClient) IsGitRepo() bool {
+	_, err := g.runCommand("rev-parse", "--git-dir")
 	return err == nil
 }
 
@@ -82,17 +93,14 @@ func (g *GitClient) GetFileHistory(filePath string, limit int) (*FileHistory, er
 		limit = 50
 	}
 
-	cmd := exec.Command("git", "log",
+	output, err := g.runCommand("log",
 		"--follow",
 		"--pretty=format:%H|%an|%ae|%at|%s",
 		"--numstat",
 		fmt.Sprintf("-%d", limit),
 		"--", filePath)
-	cmd.Dir = g.repoPath
-
-	output, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("git log failed: %w", err)
+		return nil, err
 	}
 
 	commits := parseGitLog(string(output))
@@ -105,12 +113,9 @@ func (g *GitClient) GetFileHistory(filePath string, limit int) (*FileHistory, er
 }
 
 func (g *GitClient) GetBlame(filePath string) (*BlameInfo, error) {
-	cmd := exec.Command("git", "blame", "--line-porcelain", filePath)
-	cmd.Dir = g.repoPath
-
-	output, err := cmd.Output()
+	output, err := g.runCommand("blame", "--line-porcelain", filePath)
 	if err != nil {
-		return nil, fmt.Errorf("git blame failed: %w", err)
+		return nil, err
 	}
 
 	lines := parseGitBlame(string(output))
@@ -122,16 +127,13 @@ func (g *GitClient) GetBlame(filePath string) (*BlameInfo, error) {
 }
 
 func (g *GitClient) AnalyzeHotSpots(sinceDate time.Time) ([]HotSpot, error) {
-	cmd := exec.Command("git", "log",
+	output, err := g.runCommand("log",
 		"--all",
 		"--format=%H",
 		"--name-only",
 		fmt.Sprintf("--since=%s", sinceDate.Format("2006-01-02")))
-	cmd.Dir = g.repoPath
-
-	output, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("git log failed: %w", err)
+		return nil, err
 	}
 
 	fileChanges := make(map[string]int)
@@ -192,12 +194,9 @@ func (g *GitClient) AnalyzeHotSpots(sinceDate time.Time) ([]HotSpot, error) {
 }
 
 func (g *GitClient) GetCommitImpact(commitHash string) (*CommitImpact, error) {
-	cmd := exec.Command("git", "show", "--stat", "--format=%H", commitHash)
-	cmd.Dir = g.repoPath
-
-	output, err := cmd.Output()
+	output, err := g.runCommand("show", "--stat", "--format=%H", commitHash)
 	if err != nil {
-		return nil, fmt.Errorf("git show failed: %w", err)
+		return nil, err
 	}
 
 	lines := strings.Split(string(output), "\n")
@@ -257,24 +256,18 @@ func (g *GitClient) GetCommitsSince(hash string, limit int) ([]CommitInfo, error
 		args = append(args, fmt.Sprintf("-%d", limit))
 	}
 
-	cmd := exec.Command("git", args...)
-	cmd.Dir = g.repoPath
-
-	output, err := cmd.Output()
+	output, err := g.runCommand(args...)
 	if err != nil {
-		return nil, fmt.Errorf("git log failed: %w", err)
+		return nil, err
 	}
 
 	return parseGitLog(string(output)), nil
 }
 
 func (g *GitClient) GetCommitDiff(hash string) (string, error) {
-	cmd := exec.Command("git", "show", "--pretty=format:", hash)
-	cmd.Dir = g.repoPath
-
-	output, err := cmd.Output()
+	output, err := g.runCommand("show", "--pretty=format:", hash)
 	if err != nil {
-		return "", fmt.Errorf("git show diff failed: %w", err)
+		return "", err
 	}
 
 	return string(output), nil
@@ -309,9 +302,7 @@ func (g *GitClient) TrackCodeOwnership(filePath string) (*CodeOwnership, error) 
 }
 
 func (g *GitClient) getCommitAuthor(hash string) (string, error) {
-	cmd := exec.Command("git", "show", "-s", "--format=%an", hash)
-	cmd.Dir = g.repoPath
-	output, err := cmd.Output()
+	output, err := g.runCommand("show", "-s", "--format=%an", hash)
 	if err != nil {
 		return "", err
 	}
@@ -319,9 +310,7 @@ func (g *GitClient) getCommitAuthor(hash string) (string, error) {
 }
 
 func (g *GitClient) getCommitDate(hash string) (time.Time, error) {
-	cmd := exec.Command("git", "show", "-s", "--format=%at", hash)
-	cmd.Dir = g.repoPath
-	output, err := cmd.Output()
+	output, err := g.runCommand("show", "-s", "--format=%at", hash)
 	if err != nil {
 		return time.Time{}, err
 	}

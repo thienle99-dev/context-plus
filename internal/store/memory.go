@@ -8,47 +8,27 @@ import (
 	"time"
 )
 
-type MemoryEntry struct {
-	Key       string
-	Value     string
-	Category  string
-	UpdatedAt int64
+// Helpers for vector conversion
+func floatsToBlob(floats []float32) ([]byte, error) {
+	if len(floats) == 0 {
+		return nil, nil
+	}
+	buf := new(bytes.Buffer)
+	if err := binary.Write(buf, binary.LittleEndian, floats); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
-type DecisionRecord struct {
-	ID           int64
-	Title        string
-	Status       string
-	Date         int64
-	Context      string
-	Decision     string
-	Consequences string
-}
-
-type MemorySession struct {
-	ID          string `json:"id"`
-	ProjectPath string `json:"project_path"`
-	SessionName string `json:"session_name"`
-	StartedAt   int64  `json:"started_at"`
-	EndedAt     int64  `json:"ended_at,omitempty"`
-}
-
-type Observation struct {
-	ID         string    `json:"id"`
-	SessionID  string    `json:"session_id,omitempty"`
-	Type       string    `json:"type"` // e.g., 'bugfix', 'decision', 'architecture', 'refactor'
-	Tags       string    `json:"tags"` // JSON or comma-separated
-	Title      string    `json:"title"`
-	Narrative  string    `json:"narrative"`
-	RawData    string    `json:"raw_data,omitempty"`
-	Embedding  []float32 `json:"-"`
-	TokenCount int       `json:"token_count"`
-	CreatedAt  int64     `json:"created_at"`
-}
-
-type ScoredObservation struct {
-	Observation
-	Score float32 `json:"score"`
+func blobToFloats(blob []byte) ([]float32, error) {
+	if len(blob) == 0 {
+		return nil, nil
+	}
+	floats := make([]float32, len(blob)/4)
+	if err := binary.Read(bytes.NewReader(blob), binary.LittleEndian, &floats); err != nil {
+		return nil, err
+	}
+	return floats, nil
 }
 
 func (s *Store) SetMemory(key, value, category string) error {
@@ -166,16 +146,12 @@ func (s *Store) InsertObservation(obs Observation) error {
 		obs.CreatedAt = time.Now().Unix()
 	}
 
-	var embeddingBlob []byte
-	if len(obs.Embedding) > 0 {
-		buf := new(bytes.Buffer)
-		if err := binary.Write(buf, binary.LittleEndian, obs.Embedding); err != nil {
-			return err
-		}
-		embeddingBlob = buf.Bytes()
+	embeddingBlob, err := floatsToBlob(obs.Embedding)
+	if err != nil {
+		return err
 	}
 
-	_, err := s.db.Exec(`
+	_, err = s.db.Exec(`
 		INSERT INTO memory_observations (
 			id, session_id, type, tags, title, narrative, raw_data, embedding, token_count, created_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -211,13 +187,13 @@ func (s *Store) SearchObservations(projectPath string, query string, queryVec []
 		FROM memory_observations o
 		JOIN memory_sessions s ON o.session_id = s.id
 		WHERE s.project_path = ? AND (o.title LIKE ? OR o.narrative LIKE ? OR o.tags LIKE ?)
-		LIMIT ?`, projectPath, q, q, q, limit*2)
+		LIMIT ?`, projectPath, q, q, q, limit*5) // Fetch more for re-ranking
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var candidates []Observation
+	var scored []ScoredObservation
 	for rows.Next() {
 		var obs Observation
 		var embBlob []byte
@@ -225,21 +201,13 @@ func (s *Store) SearchObservations(projectPath string, query string, queryVec []
 			return nil, err
 		}
 
-		if len(embBlob) > 0 {
-			floats := make([]float32, len(embBlob)/4)
-			binary.Read(bytes.NewReader(embBlob), binary.LittleEndian, &floats)
-			obs.Embedding = floats
-		}
-		candidates = append(candidates, obs)
-	}
+		obs.Embedding, _ = blobToFloats(embBlob)
 
-	// 2. Score candidates
-	var scored []ScoredObservation
-	for _, obs := range candidates {
+		// 2. Score candidate
 		score := float32(0.5) // Default for keyword match
 		if len(queryVec) > 0 && len(obs.Embedding) == len(queryVec) {
 			// Cosine similarity (dot product for normalized input)
-			dot := float32(0)
+			var dot float32
 			for i, v := range obs.Embedding {
 				dot += v * queryVec[i]
 			}

@@ -43,15 +43,10 @@ func (i *Ingestor) IngestNewCommits(projectID string, limit int) ([]git.CommitIn
 }
 
 func (i *Ingestor) GetRawCommitMemory(hash string) (string, error) {
-	diff, err := i.git.GetCommitDiff(hash)
-	if err != nil {
-		return "", err
-	}
-	return diff, nil
+	return i.git.GetCommitDiff(hash)
 }
 
-// IngestArtifacts scans for markdown files in docs/ or .agent/ (Phase 2, part 2)
 func (i *Ingestor) IngestArtifacts(projectPath string) error {
-	// WIP: Implement file scanning logic
+	// TODO: Implement file scanning logic for docs/*.md and .agent/*.md
 	return nil
 }

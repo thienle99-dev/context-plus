@@ -71,3 +71,46 @@ type FileCoverage struct {
 	UncoveredRanges string // e.g. "10-20,35-40"
 	UpdatedAt       int64
 }
+
+type MemoryEntry struct {
+	Key       string
+	Value     string
+	Category  string
+	UpdatedAt int64
+}
+
+type DecisionRecord struct {
+	ID           int64
+	Title        string
+	Status       string
+	Date         int64
+	Context      string
+	Decision     string
+	Consequences string
+}
+
+type MemorySession struct {
+	ID          string `json:"id"`
+	ProjectPath string `json:"project_path"`
+	SessionName string `json:"session_name"`
+	StartedAt   int64  `json:"started_at"`
+	EndedAt     int64  `json:"ended_at,omitempty"`
+}
+
+type Observation struct {
+	ID         string    `json:"id"`
+	SessionID  string    `json:"session_id,omitempty"`
+	Type       string    `json:"type"` // e.g., 'bugfix', 'decision', 'architecture', 'refactor'
+	Tags       string    `json:"tags"` // JSON or comma-separated
+	Title      string    `json:"title"`
+	Narrative  string    `json:"narrative"`
+	RawData    string    `json:"raw_data,omitempty"`
+	Embedding  []float32 `json:"-"`
+	TokenCount int       `json:"token_count"`
+	CreatedAt  int64     `json:"created_at"`
+}
+
+type ScoredObservation struct {
+	Observation
+	Score float32 `json:"score"`
+}
