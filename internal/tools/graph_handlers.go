@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/context-plus/server/internal/analysis"
+	"github.com/context-plus/server/internal/fs"
 	"github.com/context-plus/server/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -47,8 +48,13 @@ func (h *Handler) HandleGetCallGraph(ctx context.Context, req *mcp.CallToolReque
 		return nil, err
 	}
 
+	relPath, err := fs.RelPath(p.RootPath, args.FilePath)
+	if err != nil {
+		relPath = args.FilePath // Fallback
+	}
+
 	builder := analysis.NewGraphBuilder(p.Store)
-	graph, err := builder.GetCallGraph(args.SymbolName, args.FilePath, args.Depth)
+	graph, err := builder.GetCallGraph(args.SymbolName, relPath, args.Depth)
 	if err != nil {
 		return nil, err
 	}
@@ -112,8 +118,13 @@ func (h *Handler) HandleGetReverseCallGraph(ctx context.Context, req *mcp.CallTo
 		return nil, err
 	}
 
+	relPath, err := fs.RelPath(p.RootPath, args.FilePath)
+	if err != nil {
+		relPath = args.FilePath // Fallback
+	}
+
 	builder := analysis.NewGraphBuilder(p.Store)
-	graph, err := builder.GetReverseCallGraph(args.SymbolName, args.FilePath)
+	graph, err := builder.GetReverseCallGraph(args.SymbolName, relPath)
 	if err != nil {
 		return nil, err
 	}

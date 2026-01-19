@@ -356,7 +356,11 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	if mode == "semantic" {
 		qVec, err := project.Indexer.Embed(query)
 		if err != nil {
-			http.Error(w, fmt.Sprintf("Embedding failed: %v", err), http.StatusInternalServerError)
+			if strings.Contains(err.Error(), "no embedder") || strings.Contains(err.Error(), "not configured") {
+				http.Error(w, "Semantic search requires OPENAI_API_KEY environment variable.", http.StatusBadRequest)
+			} else {
+				http.Error(w, fmt.Sprintf("Embedding failed: %v", err), http.StatusInternalServerError)
+			}
 			return
 		}
 

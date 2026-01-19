@@ -40,6 +40,19 @@ func NewStore(dbPath string) (*Store, error) {
 }
 
 func (s *Store) init() error {
+	// Enable WAL mode for better concurrency
+	if _, err := s.db.Exec(`PRAGMA journal_mode=WAL;`); err != nil {
+		return fmt.Errorf("failed to enable WAL mode: %w", err)
+	}
+	// continuous check for busy timeout
+	if _, err := s.db.Exec(`PRAGMA busy_timeout = 5000;`); err != nil {
+		return fmt.Errorf("failed to set busy timeout: %w", err)
+	}
+	// Enable foreign keys
+	if _, err := s.db.Exec(`PRAGMA foreign_keys = ON;`); err != nil {
+		return fmt.Errorf("failed to enable foreign keys: %w", err)
+	}
+
 	_, err := s.db.Exec(schema)
 	if err != nil {
 		return fmt.Errorf("failed to init schema: %w", err)

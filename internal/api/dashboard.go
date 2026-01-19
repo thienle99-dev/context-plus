@@ -340,9 +340,19 @@ const dashboardHTML = `<!DOCTYPE html>
                     </div>
                     
                     <div class="grid">
-                        <div class="card col-12">
+                        <div class="card col-6">
                              <h3 style="margin-bottom: 15px;">Complexity Heatmap</h3>
                              <div id="heatmap-container" style="max-height: 250px; overflow-y: auto;"></div>
+                        </div>
+                        <div class="card col-6">
+                             <h3 style="margin-bottom: 15px;">Pending Todos ({{ todos.length }})</h3>
+                             <div class="todo-list" style="max-height: 250px; overflow-y: auto;">
+                                <div v-for="t in todos" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; cursor: pointer;" @click="openFile(t.file_path); activeFile = t.file_path; view = 'code'">
+                                    <div style="font-weight: 600; font-size: 0.9em; color: var(--primary);">{{ t.file }} : {{ t.line }}</div>
+                                    <div style="font-size: 0.85em; color: #666; font-family: monospace;">{{ t.content }}</div>
+                                </div>
+                                <div v-if="todos.length === 0" style="text-align: center; color: #999; padding: 20px;">No TODOs found 🎉</div>
+                             </div>
                         </div>
                     </div>
                 </div>
@@ -416,6 +426,7 @@ const dashboardHTML = `<!DOCTYPE html>
                 const loading = ref(false);
                 const connected = ref(false);
                 const metrics = ref({});
+                const todos = ref([]);
                 const logs = ref([]);
                 
                 // Code Browser State
@@ -446,7 +457,7 @@ const dashboardHTML = `<!DOCTYPE html>
                     metrics.value = {};
                     rawFiles.value = [];
                     
-                    await Promise.all([fetchMetrics(), fetchFiles()]);
+                    await Promise.all([fetchMetrics(), fetchFiles(), fetchTodos()]);
                     if(view.value === 'dashboard') {
                         renderDependencyGraph();
                         renderHeatmap();
@@ -487,6 +498,16 @@ const dashboardHTML = `<!DOCTYPE html>
                         if(res.ok) {
                             const data = await res.json();
                             rawFiles.value = data.files || [];
+                        }
+                    } catch(e) {}
+                };
+
+                const fetchTodos = async () => {
+                    try {
+                        const res = await fetch('/api/todos?project_id=' + projectId.value);
+                        if(res.ok) {
+                            const data = await res.json();
+                            todos.value = data.todos || [];
                         }
                     } catch(e) {}
                 };
@@ -654,7 +675,7 @@ const dashboardHTML = `<!DOCTYPE html>
                 });
 
                 return {
-                    view, projectId, projects, loading, connected, metrics,
+                    view, projectId, projects, loading, connected, metrics, todos,
                     loadProject, formatNumber,
                     // Code Browser
                     fileTree, openFiles, activeFile, activeFileContent, openFile, closeFile, getFileName,

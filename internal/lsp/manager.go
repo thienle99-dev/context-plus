@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sync"
 )
 
@@ -80,13 +81,13 @@ func (m *Manager) GetClient(lang string) (*Client, error) {
 	}
 
 	// Initialize with Root URI (file://...)
-	// Assuming rootPath is absolute path.
-	rootURI := "file://" + m.rootPath
-	// On Windows, handling URIs correctly is tricky (file:///C:/Users...),
-	// but rudimentary "file://" + path often works for local servers or requires util.
-	// For simplicity:
+	// On Windows, gopls expects file:///C:/Path/To/Project (all forward slashes)
+	rootURI := "file://" + filepath.ToSlash(m.rootPath)
 	if len(m.rootPath) > 0 && m.rootPath[0] != '/' {
-		rootURI = "file:///" + m.rootPath // Windows simplistic
+		// If it doesn't start with / (Unix), it's likely Windows (C:\...), so prepend /
+		if runtime.GOOS == "windows" || filepath.Separator == '\\' {
+			rootURI = "file:///" + filepath.ToSlash(m.rootPath)
+		}
 	}
 
 	if err := client.Initialize(rootURI); err != nil {
