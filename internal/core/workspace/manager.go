@@ -48,7 +48,7 @@ func (m *Manager) GetProject(id string) (*Project, error) {
 	return p, nil
 }
 
-func (m *Manager) InitProject(rootPath, projectID string, useLocalDB bool) (*Project, error) {
+func (m *Manager) InitProject(rootPath, projectID string, useCentralDB bool) (*Project, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -68,16 +68,16 @@ func (m *Manager) InitProject(rootPath, projectID string, useLocalDB bool) (*Pro
 	}
 
 	var dbPath string
-	if useLocalDB {
-		// Store DB in project root
+	if useCentralDB {
+		// Store DB in central directory
+		dbPath = filepath.Join(m.baseDir, projectID+".db")
+	} else {
+		// Store DB in project root (Default)
 		localDir := filepath.Join(absRoot, ".context-plus")
 		if err := os.MkdirAll(localDir, 0755); err != nil {
 			return nil, fmt.Errorf("failed to create local context dir: %w", err)
 		}
 		dbPath = filepath.Join(localDir, "index.db")
-	} else {
-		// Store DB in central directory
-		dbPath = filepath.Join(m.baseDir, projectID+".db")
 	}
 
 	s, err := store.NewStore(dbPath)
