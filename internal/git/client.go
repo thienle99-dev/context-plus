@@ -248,6 +248,38 @@ func (g *GitClient) GetCommitImpact(commitHash string) (*CommitImpact, error) {
 	}, nil
 }
 
+func (g *GitClient) GetCommitsSince(hash string, limit int) ([]CommitInfo, error) {
+	args := []string{"log", "--pretty=format:%H|%an|%ae|%at|%s", "--numstat"}
+	if hash != "" {
+		args = append(args, hash+"..HEAD")
+	}
+	if limit > 0 {
+		args = append(args, fmt.Sprintf("-%d", limit))
+	}
+
+	cmd := exec.Command("git", args...)
+	cmd.Dir = g.repoPath
+
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("git log failed: %w", err)
+	}
+
+	return parseGitLog(string(output)), nil
+}
+
+func (g *GitClient) GetCommitDiff(hash string) (string, error) {
+	cmd := exec.Command("git", "show", "--pretty=format:", hash)
+	cmd.Dir = g.repoPath
+
+	output, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("git show diff failed: %w", err)
+	}
+
+	return string(output), nil
+}
+
 func (g *GitClient) TrackCodeOwnership(filePath string) (*CodeOwnership, error) {
 	blame, err := g.GetBlame(filePath)
 	if err != nil {

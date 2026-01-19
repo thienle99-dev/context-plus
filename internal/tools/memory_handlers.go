@@ -3,9 +3,14 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 
+	"github.com/context-plus/server/internal/embeddings"
+	"github.com/context-plus/server/internal/git"
+	"github.com/context-plus/server/internal/memory"
 	"github.com/context-plus/server/internal/store"
+	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -212,4 +217,167 @@ func (h *Handler) HandleGetDecisionLog(ctx context.Context, req *mcp.CallToolReq
 
 	out, _ := json.MarshalIndent(res, "", "  ")
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(out)}}}, nil
+}
+
+func (h *Handler) searchAdvancedMemoryTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "search_advanced_memory",
+		Description: "Search advanced agent observations using hybrid (vector + keyword) search",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"query":      map[string]interface{}{"type": "string"},
+				"limit":      map[string]interface{}{"type": "integer", "default": 5},
+			},
+			"required": []string{"project_id", "query"},
+		},
+	}
+}
+
+func (h *Handler) HandleSearchAdvancedMemory(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		Query     string `json:"query"`
+		Limit     int    `json:"limit"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	if args.Limit == 0 {
+		args.Limit = 5
+	}
+
+	p, err := h.Manager.GetProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	var queryVec []float32
+	if h.Embedder != nil {
+		queryVec, _ = h.Embedder.Embed(args.Query)
+	}
+
+	res, err := p.Store.SearchObservations(p.RootPath, args.Query, queryVec, args.Limit)
+	if err != nil {
+		return nil, err
+	}
+
+	out, _ := json.MarshalIndent(res, "", "  ")
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(out)}}}, nil
+}
+
+func (h *Handler) getProjectTimelineTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "get_project_timeline",
+		Description: "Get the chronological history of agent observations for a session",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"session_id": map[string]interface{}{"type": "string"},
+			},
+			"required": []string{"project_id", "session_id"},
+		},
+	}
+}
+
+func (h *Handler) HandleGetProjectTimeline(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		SessionID string `json:"session_id"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.Manager.GetProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	res, err := p.Store.GetObservationsBySession(args.SessionID)
+	if err != nil {
+		return nil, err
+	}
+
+	out, _ := json.MarshalIndent(res, "", "  ")
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(out)}}}, nil
+}
+
+func (h *Handler) checkpointMemoryTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "checkpoint_memory",
+		Description: "Trigger automated ingestion and processing of recent dev activity",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+		},
+	}
+}
+
+func (h *Handler) HandleCheckpointMemory(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		Limit     int    `json:"limit"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	if args.Limit == 0 {
+		args.Limit = 5
+	}
+
+	p, err := h.Manager.GetProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	gitClient := git.NewGitClient(p.RootPath)
+	ingestor := memory.NewIngestor(p.Store, gitClient)
+
+	ai, ok := h.Embedder.(*embeddings.OpenAIEmbedder)
+	if !ok {
+		return nil, fmt.Errorf("advanced memory requires OpenAI embedder")
+	}
+	processor := memory.NewProcessor(p.Store, ai)
+
+	commits, err := ingestor.IngestNewCommits(args.ProjectID, args.Limit)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(commits) == 0 {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "Everything is up to date."}}}, nil
+	}
+
+	sessionID := uuid.New().String()
+	p.Store.CreateSession(store.MemorySession{
+		ID:          sessionID,
+		ProjectPath: p.RootPath,
+		SessionName: "Auto-Checkpoint",
+	})
+
+	var saved []store.Observation
+	for _, commit := range commits {
+		diff, _ := ingestor.GetRawCommitMemory(commit.Hash)
+		obs, err := p.Store.GetSession(commit.Hash) // Just checking if it exists
+		if err == nil && obs != nil {
+			continue
+		}
+
+		processed, err := processor.ProcessCommit(sessionID, commit, diff)
+		if err == nil {
+			saved = append(saved, *processed)
+		}
+	}
+
+	processor.SyncProjectHistory(p.RootPath, saved)
+
+	if len(commits) > 0 {
+		p.Store.SetMemory("last_indexed_commit_"+args.ProjectID, commits[0].Hash, "system")
+	}
+
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "Checkpoint finished."}}}, nil
 }

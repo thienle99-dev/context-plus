@@ -269,7 +269,10 @@ const dashboardHTML = `<!DOCTYPE html>
                 <div class="nav-item" :class="{active: view === 'code'}" @click="view = 'code'">Code</div>
             </div>
             <div class="nav-items" style="gap: 10px;">
-                <input v-model="projectId" @keyup.enter="loadProject" placeholder="Project ID" class="search-box" style="width: 150px;">
+                <select v-model="projectId" @change="loadProject" class="search-box" style="width: 150px;">
+                    <option value="" disabled>Select Project</option>
+                    <option v-for="p in projects" :key="p" :value="p">{{ p }}</option>
+                </select>
                 <button @click="loadProject" style="background: none; border: none; cursor: pointer;">🔄</button>
                 <div class="status-indicator" :class="{connected: connected}" :title="connected ? 'Connected' : 'Disconnected'"></div>
             </div>
@@ -408,7 +411,8 @@ const dashboardHTML = `<!DOCTYPE html>
             components: { FileTreeNode },
             setup() {
                 const view = ref('dashboard');
-                const projectId = ref('context-plus');
+                const projectId = ref('context-plus'); // Default, will be updated if projects exist
+                const projects = ref([]);
                 const loading = ref(false);
                 const connected = ref(false);
                 const metrics = ref({});
@@ -436,6 +440,7 @@ const dashboardHTML = `<!DOCTYPE html>
 
                 // Actions
                 const loadProject = async () => {
+                    if (!projectId.value) return;
                     loading.value = true;
                     // Reset
                     metrics.value = {};
@@ -447,6 +452,23 @@ const dashboardHTML = `<!DOCTYPE html>
                         renderHeatmap();
                     }
                     loading.value = false;
+                };
+
+                const fetchProjects = async () => {
+                    try {
+                        const res = await fetch('/api/projects');
+                        if (res.ok) {
+                            const data = await res.json();
+                            projects.value = data.projects || [];
+                            // If current projectId is not in list and list has items, select first
+                            if (projects.value.length > 0 && !projects.value.includes(projectId.value)) {
+                                projectId.value = projects.value[0];
+                                loadProject();
+                            }
+                        }
+                    } catch (e) {
+                        console.error("Failed to fetch projects", e);
+                    }
                 };
 
                 const fetchMetrics = async () => {
@@ -612,21 +634,27 @@ const dashboardHTML = `<!DOCTYPE html>
                 });
 
                 // Init
-                onMounted(() => {
+                onMounted(async () => {
                     // WS setup...
                     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
                     const ws = new WebSocket(protocol + '//' + window.location.host + '/ws');
                     ws.onopen = () => connected.value = true;
                     ws.onclose = () => connected.value = false;
                     
-                    // URL params
+                    // Fetch Projects first
+                    await fetchProjects();
+                    
+                    // URL params override?
                     const params = new URLSearchParams(window.location.search);
                     if (params.get('project')) projectId.value = params.get('project');
-                    loadProject();
+                    
+                    if (projectId.value) {
+                       loadProject();
+                    }
                 });
 
                 return {
-                    view, projectId, loading, connected, metrics,
+                    view, projectId, projects, loading, connected, metrics,
                     loadProject, formatNumber,
                     // Code Browser
                     fileTree, openFiles, activeFile, activeFileContent, openFile, closeFile, getFileName,

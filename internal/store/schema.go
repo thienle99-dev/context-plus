@@ -105,4 +105,29 @@ CREATE TABLE IF NOT EXISTS decision_log (
     decision TEXT,
     consequences TEXT
 );
+
+CREATE TABLE IF NOT EXISTS memory_sessions (
+    id TEXT PRIMARY KEY,
+    project_path TEXT NOT NULL,
+    session_name TEXT,
+    started_at INTEGER DEFAULT (strftime('%s', 'now')),
+    ended_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS memory_observations (
+    id TEXT PRIMARY KEY,
+    session_id TEXT,
+    type TEXT NOT NULL,
+    tags TEXT,
+    title TEXT NOT NULL,
+    narrative TEXT,
+    raw_data TEXT,
+    embedding BLOB,
+    token_count INTEGER,
+    created_at INTEGER DEFAULT (strftime('%s', 'now')),
+    FOREIGN KEY(session_id) REFERENCES memory_sessions(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_obs_session ON memory_observations(session_id);
+CREATE INDEX IF NOT EXISTS idx_obs_type ON memory_observations(type);
 `

@@ -94,4 +94,7 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	s.AddTool(h.searchMemoryTool(), h.HandleSearchMemory)
 	s.AddTool(h.logDecisionTool(), h.HandleLogDecision)
 	s.AddTool(h.getDecisionLogTool(), h.HandleGetDecisionLog)
+	s.AddTool(h.searchAdvancedMemoryTool(), h.HandleSearchAdvancedMemory)
+	s.AddTool(h.getProjectTimelineTool(), h.HandleGetProjectTimeline)
+	s.AddTool(h.checkpointMemoryTool(), h.HandleCheckpointMemory)
 }

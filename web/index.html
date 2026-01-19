@@ -299,14 +299,11 @@
       </header>
 
       <div class="input-group">
-        <input
-          type="text"
-          id="project-id"
-          placeholder="Enter Project ID (e.g., myapp)"
-          value=""
-        />
-        <button class="refresh-btn" onclick="loadAllData()">
-          🔄 Refresh Data
+        <select id="project-id" onchange="loadAllData()">
+          <option value="" disabled selected>Select a Project</option>
+        </select>
+        <button class="refresh-btn" onclick="loadProjects()">
+          🔄 Refresh Projects
         </button>
       </div>
 
@@ -380,10 +377,51 @@
         }
       }
 
+      async function loadProjects() {
+        try {
+          const response = await fetch(`${API_BASE}/api/projects`);
+          if (!response.ok) throw new Error("Failed to load projects");
+          const data = await response.json();
+
+          const select = document.getElementById("project-id");
+          const currentValue = select.value;
+          
+          select.innerHTML = '<option value="" disabled>Select a Project</option>';
+
+          // Determine selected value: existing > url param > existing logic
+          let selectedValue = currentValue;
+          if (!selectedValue && currentProjectId) {
+              selectedValue = currentProjectId;
+          }
+
+          if (data.projects && data.projects.length > 0) {
+            data.projects.forEach((id) => {
+              const option = document.createElement("option");
+              option.value = id;
+              option.textContent = id;
+              select.appendChild(option);
+            });
+             
+             // If we found projects, try to select one
+             if (selectedValue && data.projects.includes(selectedValue)) {
+                 select.value = selectedValue;
+                 loadAllData(); // Load data for the selected project
+             } else if (data.projects.length === 1) {
+                 select.value = data.projects[0];
+                 loadAllData();
+             } else {
+                 select.value = ""; // Default to "Select a Project"
+             }
+          }
+        } catch (error) {
+          showError(`Failed to load projects: ${error.message}`);
+        }
+      }
+
       async function loadMetrics() {
-        const projectId = document.getElementById("project-id").value.trim();
+        const projectId = document.getElementById("project-id").value;
         if (!projectId) {
-          showError("Please enter a Project ID");
+          // If no project selected, do nothing or show hint
           return;
         }
 
@@ -476,14 +514,15 @@
 
       // Initial load
       checkHealth();
+      loadProjects();
       loadLogs();
 
       // Load metrics if project ID is provided
       const urlParams = new URLSearchParams(window.location.search);
       const projectId = urlParams.get("project");
       if (projectId) {
-        document.getElementById("project-id").value = projectId;
-        loadAllData();
+        currentProjectId = projectId;
+        // loadProjects will handle selection and data loading
       }
     </script>
   </body>

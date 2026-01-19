@@ -17,9 +17,78 @@ type OpenAIEmbedder struct {
 func NewOpenAIEmbedder(apiKey string) *OpenAIEmbedder {
 	return &OpenAIEmbedder{
 		apiKey:  apiKey,
-		model:   "text-embedding-3-small", // Cost-effective model
+		model:   "text-embedding-3-small", // Cost-effective model for embeddings
 		baseURL: "https://api.openai.com/v1",
 	}
+}
+
+type ChatMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+type chatRequest struct {
+	Model    string        `json:"model"`
+	Messages []ChatMessage `json:"messages"`
+}
+
+type chatResponse struct {
+	Choices []struct {
+		Message ChatMessage `json:"message"`
+	} `json:"choices"`
+	Usage struct {
+		TotalTokens int `json:"total_tokens"`
+	} `json:"usage"`
+	Error *struct {
+		Message string `json:"message"`
+	} `json:"error,omitempty"`
+}
+
+func (e *OpenAIEmbedder) Chat(model string, messages []ChatMessage) (string, int, error) {
+	reqBody := chatRequest{
+		Model:    model,
+		Messages: messages,
+	}
+
+	jsonBody, err := json.Marshal(reqBody)
+	if err != nil {
+		return "", 0, err
+	}
+
+	req, err := http.NewRequest("POST", e.baseURL+"/chat/completions", bytes.NewBuffer(jsonBody))
+	if err != nil {
+		return "", 0, err
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+e.apiKey)
+
+	client := &http.Client{}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", 0, err
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return "", 0, fmt.Errorf("OpenAI API error: %s - %s", resp.Status, string(body))
+	}
+
+	var parsed chatResponse
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return "", 0, err
+	}
+
+	if parsed.Error != nil {
+		return "", 0, fmt.Errorf("OpenAI API error: %s", parsed.Error.Message)
+	}
+
+	if len(parsed.Choices) == 0 {
+		return "", 0, fmt.Errorf("no chat response returned")
+	}
+
+	return parsed.Choices[0].Message.Content, parsed.Usage.TotalTokens, nil
 }
 
 type embeddingRequest struct {
