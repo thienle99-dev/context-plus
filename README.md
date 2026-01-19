@@ -455,4 +455,10 @@ Contributions are welcome! Please see the project structure and existing pattern
 
 ## 📄 License
 
-[Your License Here]
+Context Plus is authored and maintained by **Thien Le**  
+Email: **chithien0909@gmail.com**
+
+This project is licensed under the **MIT License**.  
+See the `LICENSE` file for full terms.
+
+Copyright © 2026 Thien Le.

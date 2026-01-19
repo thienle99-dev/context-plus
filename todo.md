@@ -17,10 +17,10 @@ Tài liệu này tập trung vào **enhance & refactor** cho codebase hiện t�
 
 ## 1. API HTTP & Dashboard (`internal/api`)
 
-- [ ] **Chuẩn hoá response format**
+- [x] **Chuẩn hoá response format**
   - Định nghĩa một struct chung cho HTTP response (thành công & lỗi), trả JSON có trường `success`, `error`, `data`, `request_id`.
   - Thay `http.Error` rải rác bằng helper `writeJSONError` có logging đi kèm.
-- [ ] **Tách nhỏ `server.go`**
+- [x] **Tách nhỏ `server.go`**
   - Tách handler theo domain: `projects`, `files/symbols`, `metrics/graph/search`, `logs/stats`.
   - Đảm bảo routing rõ ràng, dễ tìm (ví dụ: `projects.go`, `metrics.go`, ...).
 - [ ] **Đồng bộ HTTP `/api/tools` với MCP tools**
@@ -36,7 +36,7 @@ Tài liệu này tập trung vào **enhance & refactor** cho codebase hiện t�
 
 ## 2. MCP Tools Layer (`internal/tools`)
 
-- [ ] **Chuẩn hoá pattern handler**
+- [x] **Chuẩn hoá pattern handler**
   - Viết helper chung cho việc:
     - Lấy `project` từ `project_id` (hiện có nhưng có thể mở rộng cho multi-project better UX).
     - Validate input (bắt buộc/optional fields) và trả error message chuẩn.
@@ -145,4 +145,3 @@ Tài liệu này tập trung vào **enhance & refactor** cho codebase hiện t�
   - Pass toàn bộ project qua `go vet`, `staticcheck` hoặc tương đương; fix các warning quan trọng.
 - [ ] **Documentation trong code**
   - Thêm GoDoc cho các type/exported function quan trọng (`Indexer`, `ContextOptimizer`, `Store`, `Handler`, v.v.) để IDE & LSP tận dụng được tối đa.
-

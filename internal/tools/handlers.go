@@ -1,8 +1,6 @@
 package tools
 
 import (
-	"fmt"
-
 	"github.com/context-plus/server/internal/core/workspace"
 	"github.com/context-plus/server/internal/embeddings"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -15,20 +13,6 @@ type Handler struct {
 
 func NewHandler(m *workspace.Manager) *Handler {
 	return &Handler{Manager: m}
-}
-
-func (h *Handler) getProject(projectID string) (*workspace.Project, error) {
-	if projectID == "" {
-		projects := h.Manager.ListProjects()
-		if len(projects) == 1 {
-			return h.Manager.GetProject(projects[0])
-		}
-		if len(projects) == 0 {
-			return nil, fmt.Errorf("no projects initialized. Run init_project first")
-		}
-		return nil, fmt.Errorf("multiple projects found, please specify project_id: %v", projects)
-	}
-	return h.Manager.GetProject(projectID)
 }
 
 // RegisterTools registers all tools with the server
