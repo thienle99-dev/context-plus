@@ -20,7 +20,7 @@ func (h *Handler) getSymbolReferencesTool() *mcp.Tool {
 				"symbol_name": map[string]interface{}{"type": "string"},
 				"file_path":   map[string]interface{}{"type": "string", "description": "Optional context file path"},
 			},
-			"required": []string{"project_id", "symbol_name"},
+			"required": []string{"symbol_name"},
 		},
 	}
 }
@@ -35,7 +35,7 @@ func (h *Handler) HandleGetSymbolReferences(ctx context.Context, req *mcp.CallTo
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func (h *Handler) getSymbolDefinitionTool() *mcp.Tool {
 				"symbol_name":       map[string]interface{}{"type": "string"},
 				"context_file_path": map[string]interface{}{"type": "string", "description": "Optional context file path"},
 			},
-			"required": []string{"project_id", "symbol_name"},
+			"required": []string{"symbol_name"},
 		},
 	}
 }
@@ -119,7 +119,7 @@ func (h *Handler) HandleGetSymbolDefinition(ctx context.Context, req *mcp.CallTo
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +170,7 @@ func (h *Handler) getTypeHierarchyTool() *mcp.Tool {
 				"project_id": map[string]interface{}{"type": "string"},
 				"type_name":  map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "type_name"},
+			"required": []string{"type_name"},
 		},
 	}
 }
@@ -184,7 +184,7 @@ func (h *Handler) HandleGetTypeHierarchy(ctx context.Context, req *mcp.CallToolR
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +246,7 @@ func (h *Handler) findImplementationsTool() *mcp.Tool {
 				"project_id":     map[string]interface{}{"type": "string"},
 				"interface_name": map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "interface_name"},
+			"required": []string{"interface_name"},
 		},
 	}
 }
@@ -260,7 +260,7 @@ func (h *Handler) HandleFindImplementations(ctx context.Context, req *mcp.CallTo
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}

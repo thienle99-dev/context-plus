@@ -29,7 +29,7 @@ type Client struct {
 }
 
 func NewClient(command string, args []string) *Client {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	return &Client{
 		cmd:         exec.Command(command, args...),
 		logger:      logger,

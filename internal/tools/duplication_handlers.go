@@ -30,7 +30,7 @@ func (h *Handler) findSimilarCodeTool() *mcp.Tool {
 					"default":     0.8,
 				},
 			},
-			"required": []string{"project_id", "file_path"},
+			"required": []string{"file_path"},
 		},
 	}
 }
@@ -49,7 +49,7 @@ func (h *Handler) HandleFindSimilarCode(ctx context.Context, req *mcp.CallToolRe
 		args.MinSimilarity = 0.8
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func (h *Handler) getCloneGroupsTool() *mcp.Tool {
 					"default":     0.9,
 				},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -131,7 +131,7 @@ func (h *Handler) HandleGetCloneGroups(ctx context.Context, req *mcp.CallToolReq
 		args.MinSimilarity = 0.9
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +198,7 @@ func (h *Handler) suggestRefactoringTool() *mcp.Tool {
 					"default":     0.9,
 				},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -220,7 +220,7 @@ func (h *Handler) HandleSuggestRefactoring(ctx context.Context, req *mcp.CallToo
 		args.MinSimilarity = 0.9
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}

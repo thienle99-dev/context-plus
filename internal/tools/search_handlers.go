@@ -18,7 +18,7 @@ func (h *Handler) searchTextTool() *mcp.Tool {
 				"project_id": map[string]interface{}{"type": "string"},
 				"query":      map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "query"},
+			"required": []string{"query"},
 		},
 	}
 }
@@ -32,7 +32,7 @@ func (h *Handler) HandleSearchText(ctx context.Context, req *mcp.CallToolRequest
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (h *Handler) searchSemanticTool() *mcp.Tool {
 				"project_id": map[string]interface{}{"type": "string"},
 				"query":      map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "query"},
+			"required": []string{"query"},
 		},
 	}
 }
@@ -87,7 +87,7 @@ func (h *Handler) HandleSearchSemantic(ctx context.Context, req *mcp.CallToolReq
 		}, nil
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}

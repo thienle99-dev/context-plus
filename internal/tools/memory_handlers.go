@@ -25,7 +25,7 @@ func (h *Handler) storeMemoryTool() *mcp.Tool {
 				"value":      map[string]interface{}{"type": "string"},
 				"category":   map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "key", "value"},
+			"required": []string{"key", "value"},
 		},
 	}
 }
@@ -41,7 +41,7 @@ func (h *Handler) HandleStoreMemory(ctx context.Context, req *mcp.CallToolReques
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func (h *Handler) retrieveMemoryTool() *mcp.Tool {
 				"project_id": map[string]interface{}{"type": "string"},
 				"key":        map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "key"},
+			"required": []string{"key"},
 		},
 	}
 }
@@ -77,7 +77,7 @@ func (h *Handler) HandleRetrieveMemory(ctx context.Context, req *mcp.CallToolReq
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ func (h *Handler) searchMemoryTool() *mcp.Tool {
 				"project_id": map[string]interface{}{"type": "string"},
 				"query":      map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "query"},
+			"required": []string{"query"},
 		},
 	}
 }
@@ -115,7 +115,7 @@ func (h *Handler) HandleSearchMemory(ctx context.Context, req *mcp.CallToolReque
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +143,7 @@ func (h *Handler) logDecisionTool() *mcp.Tool {
 				"decision":     map[string]interface{}{"type": "string"},
 				"consequences": map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "title", "status", "decision"},
+			"required": []string{"title", "status", "decision"},
 		},
 	}
 }
@@ -161,7 +161,7 @@ func (h *Handler) HandleLogDecision(ctx context.Context, req *mcp.CallToolReques
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +191,7 @@ func (h *Handler) getDecisionLogTool() *mcp.Tool {
 			"properties": map[string]interface{}{
 				"project_id": map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -204,7 +204,7 @@ func (h *Handler) HandleGetDecisionLog(ctx context.Context, req *mcp.CallToolReq
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +239,7 @@ func (h *Handler) searchAdvancedMemoryTool() *mcp.Tool {
 					"default":     5,
 				},
 			},
-			"required": []string{"project_id", "query"},
+			"required": []string{"query"},
 		},
 	}
 }
@@ -258,7 +258,7 @@ func (h *Handler) HandleSearchAdvancedMemory(ctx context.Context, req *mcp.CallT
 		args.Limit = 5
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +293,7 @@ func (h *Handler) getProjectTimelineTool() *mcp.Tool {
 					"description": "Session UUID",
 				},
 			},
-			"required": []string{"project_id", "session_id"},
+			"required": []string{"session_id"},
 		},
 	}
 }
@@ -307,7 +307,7 @@ func (h *Handler) HandleGetProjectTimeline(ctx context.Context, req *mcp.CallToo
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -338,7 +338,7 @@ func (h *Handler) checkpointMemoryTool() *mcp.Tool {
 					"default":     5,
 				},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -356,7 +356,7 @@ func (h *Handler) HandleCheckpointMemory(ctx context.Context, req *mcp.CallToolR
 		args.Limit = 5
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -369,7 +369,9 @@ func (h *Handler) HandleCheckpointMemory(ctx context.Context, req *mcp.CallToolR
 	gitClient := git.NewGitClient(p.RootPath)
 	service := memory.NewCheckpointService(p.Store, ai, gitClient)
 
-	msg, err := service.RunCheckpoint(args.ProjectID, p.RootPath, args.Limit)
+	// Note: using p.ID or args.ProjectID here?
+	// If args.ProjectID was empty, p.ID contains the resolved one.
+	msg, err := service.RunCheckpoint(p.ID, p.RootPath, args.Limit)
 	if err != nil {
 		return nil, err
 	}

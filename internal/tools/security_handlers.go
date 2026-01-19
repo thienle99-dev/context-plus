@@ -25,7 +25,7 @@ func (h *Handler) scanSecurityIssuesTool() *mcp.Tool {
 					"description": "Optional file path to scan (scans all files if not provided)",
 				},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -39,7 +39,7 @@ func (h *Handler) HandleScanSecurityIssues(ctx context.Context, req *mcp.CallToo
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,7 @@ func (h *Handler) detectHardcodedSecretsTool() *mcp.Tool {
 					"description": "Optional file path to scan (scans all files if not provided)",
 				},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -121,7 +121,7 @@ func (h *Handler) HandleDetectHardcodedSecrets(ctx context.Context, req *mcp.Cal
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +180,7 @@ func (h *Handler) checkSQLInjectionTool() *mcp.Tool {
 					"description": "Optional file path to scan (scans all files if not provided)",
 				},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -194,7 +194,7 @@ func (h *Handler) HandleCheckSQLInjection(ctx context.Context, req *mcp.CallTool
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}

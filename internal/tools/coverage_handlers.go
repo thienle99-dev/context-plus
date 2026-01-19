@@ -24,7 +24,7 @@ func (h *Handler) importCoverageReportTool() *mcp.Tool {
 				"content":     map[string]interface{}{"type": "string"},
 				"module_name": map[string]interface{}{"type": "string", "description": "Optional module name to strip from paths"},
 			},
-			"required": []string{"project_id", "content"},
+			"required": []string{"content"},
 		},
 	}
 }
@@ -40,7 +40,7 @@ func (h *Handler) getTestCoverageTool() *mcp.Tool {
 				"file_path":  map[string]interface{}{"type": "string", "description": "Optional specific file"},
 				"threshold":  map[string]interface{}{"type": "number", "description": "Get files below this percentage"},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -55,7 +55,7 @@ func (h *Handler) findUntestedFunctionsTool() *mcp.Tool {
 				"project_id": map[string]interface{}{"type": "string"},
 				"threshold":  map[string]interface{}{"type": "number", "default": 100.0, "description": "Coverage threshold (0 = completely untested)"},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -69,7 +69,7 @@ func (h *Handler) mapTestsToSourceTool() *mcp.Tool {
 			"properties": map[string]interface{}{
 				"project_id": map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -86,7 +86,7 @@ func (h *Handler) HandleImportCoverageReport(ctx context.Context, req *mcp.CallT
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +138,7 @@ func (h *Handler) HandleGetTestCoverage(ctx context.Context, req *mcp.CallToolRe
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -158,12 +158,7 @@ func (h *Handler) HandleGetTestCoverage(ctx context.Context, req *mcp.CallToolRe
 
 	threshold := args.Threshold
 	if threshold == 0 {
-		threshold = 100.0 // Default to listing everything if not specified? Or explicit?
-		// Argument says "below this percentage". If 0 passed (default float), maybe implied everything or strict 0?
-		// Let's assume user wants to find low coverage. If 0 is explicitly passed as filtering 0 coverage.
-		// If omitted in JSON unmarshal, it is 0.
-		// Let's verify if map logic handles presence.
-		// For now simple logic: if 0, maybe use 100.
+		threshold = 100.0
 	}
 
 	files, err := p.Store.ListLowCoverageFiles(threshold)
@@ -184,13 +179,12 @@ func (h *Handler) HandleFindUntestedFunctions(ctx context.Context, req *mcp.Call
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
 
 	// Get all files with coverage
-	// ListLowCoverageFiles(100) gets all files with < 100% coverage
 	files, err := p.Store.ListLowCoverageFiles(100.1)
 	if err != nil {
 		return nil, err
@@ -220,10 +214,6 @@ func (h *Handler) HandleFindUntestedFunctions(ctx context.Context, req *mcp.Call
 				continue
 			}
 
-			// Simple check: is start line inside an uncovered range?
-			// Better: overlaps?
-			// Untested if WHOLE function body (StartLine to EndLine) is inside uncovered ranges.
-
 			if isRangeUncovered(sym.StartLine, sym.EndLine, uncovered) {
 				results = append(results, UntestedFunc{
 					File:           f.FilePath,
@@ -247,7 +237,7 @@ func (h *Handler) HandleMapTestsToSource(ctx context.Context, req *mcp.CallToolR
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -263,9 +253,6 @@ func (h *Handler) HandleMapTestsToSource(ctx context.Context, req *mcp.CallToolR
 	for _, f := range files {
 		if strings.HasSuffix(f.Path, "_test.go") {
 			source := strings.TrimSuffix(f.Path, "_test.go") + ".go"
-			// Check if source exists in file list
-			// O(N^2) naive, optimize with map
-			// We iterate again or build map first.
 			mapping[f.Path] = source
 		}
 	}

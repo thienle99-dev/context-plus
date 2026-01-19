@@ -42,7 +42,7 @@ func (h *Handler) optimizeContextForQueryTool() *mcp.Tool {
 					"default":     "moderate",
 				},
 			},
-			"required": []string{"project_id", "query"},
+			"required": []string{"query"},
 		},
 	}
 }
@@ -66,7 +66,7 @@ func (h *Handler) HandleOptimizeContextForQuery(ctx context.Context, req *mcp.Ca
 		args.OptimizationLevel = "moderate"
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,7 @@ func (h *Handler) summarizeCodebaseTool() *mcp.Tool {
 					"description": "Optional directory path to summarize (entire project if not provided)",
 				},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -121,7 +121,7 @@ func (h *Handler) HandleSummarizeCodebase(ctx context.Context, req *mcp.CallTool
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +166,7 @@ func (h *Handler) getRelevantContextTool() *mcp.Tool {
 					"default":     2000,
 				},
 			},
-			"required": []string{"project_id", "query"},
+			"required": []string{"query"},
 		},
 	}
 }
@@ -185,7 +185,7 @@ func (h *Handler) HandleGetRelevantContext(ctx context.Context, req *mcp.CallToo
 		args.MaxTokens = 2000
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +231,7 @@ func (h *Handler) compressCodeTool() *mcp.Tool {
 					"default":     "moderate",
 				},
 			},
-			"required": []string{"project_id", "file_path"},
+			"required": []string{"file_path"},
 		},
 	}
 }
@@ -250,7 +250,7 @@ func (h *Handler) HandleCompressCode(ctx context.Context, req *mcp.CallToolReque
 		args.CompressionLevel = "moderate"
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +299,7 @@ func (h *Handler) estimateTokenCostTool() *mcp.Tool {
 					"description": "List of file paths to estimate (all files if not provided)",
 				},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -313,7 +313,7 @@ func (h *Handler) HandleEstimateTokenCost(ctx context.Context, req *mcp.CallTool
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}

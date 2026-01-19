@@ -29,7 +29,7 @@ type Indexer struct {
 }
 
 func NewIndexer(s *store.Store, root string, embedder embeddings.Embedder) *Indexer {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	ix := &Indexer{
 		store:    s,
 		rootPath: root,
@@ -68,7 +68,7 @@ func (i *Indexer) Close() {
 	i.wg.Wait()
 }
 
-// InitIndex walks and enqueues all files. Returns number of files ENQUEUED.
+// InitIndex walks and enqueues all files. Returns number of files ENQUEUED
 func (i *Indexer) InitIndex(force bool) (int, int64, error) {
 	start := time.Now()
 	count := 0

@@ -22,6 +22,7 @@ func (h *Handler) replaceLinesCodeTool() *mcp.Tool {
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
 				"file_path":  map[string]interface{}{"type": "string"},
 				"start_line": map[string]interface{}{"type": "integer", "minimum": 1},
 				"end_line":   map[string]interface{}{"type": "integer", "minimum": 1},
@@ -39,9 +40,10 @@ func (h *Handler) insertLinesBeforeTool() *mcp.Tool {
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"file_path": map[string]interface{}{"type": "string"},
-				"line":      map[string]interface{}{"type": "integer", "minimum": 1},
-				"lines":     map[string]interface{}{"type": "string"},
+				"project_id": map[string]interface{}{"type": "string"},
+				"file_path":  map[string]interface{}{"type": "string"},
+				"line":       map[string]interface{}{"type": "integer", "minimum": 1},
+				"lines":      map[string]interface{}{"type": "string"},
 			},
 			"required": []string{"file_path", "line", "lines"},
 		},
@@ -55,9 +57,10 @@ func (h *Handler) insertLinesAfterTool() *mcp.Tool {
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"file_path": map[string]interface{}{"type": "string"},
-				"line":      map[string]interface{}{"type": "integer", "minimum": 1},
-				"lines":     map[string]interface{}{"type": "string"},
+				"project_id": map[string]interface{}{"type": "string"},
+				"file_path":  map[string]interface{}{"type": "string"},
+				"line":       map[string]interface{}{"type": "integer", "minimum": 1},
+				"lines":      map[string]interface{}{"type": "string"},
 			},
 			"required": []string{"file_path", "line", "lines"},
 		},
@@ -71,6 +74,7 @@ func (h *Handler) deleteLinesTool() *mcp.Tool {
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
 				"file_path":  map[string]interface{}{"type": "string"},
 				"start_line": map[string]interface{}{"type": "integer", "minimum": 1},
 				"end_line":   map[string]interface{}{"type": "integer", "minimum": 1},
@@ -87,6 +91,7 @@ func (h *Handler) replaceLineMatchingPatternTool() *mcp.Tool {
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
+				"project_id":  map[string]interface{}{"type": "string"},
 				"file_path":   map[string]interface{}{"type": "string"},
 				"pattern":     map[string]interface{}{"type": "string"},
 				"replacement": map[string]interface{}{"type": "string"},
@@ -103,8 +108,9 @@ func (h *Handler) deleteLinesMatchingPatternTool() *mcp.Tool {
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"file_path": map[string]interface{}{"type": "string"},
-				"pattern":   map[string]interface{}{"type": "string"},
+				"project_id": map[string]interface{}{"type": "string"},
+				"file_path":  map[string]interface{}{"type": "string"},
+				"pattern":    map[string]interface{}{"type": "string"},
 			},
 			"required": []string{"file_path", "pattern"},
 		},
@@ -118,8 +124,9 @@ func (h *Handler) appendLinesTool() *mcp.Tool {
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"file_path": map[string]interface{}{"type": "string"},
-				"lines":     map[string]interface{}{"type": "string"},
+				"project_id": map[string]interface{}{"type": "string"},
+				"file_path":  map[string]interface{}{"type": "string"},
+				"lines":      map[string]interface{}{"type": "string"},
 			},
 			"required": []string{"file_path", "lines"},
 		},
@@ -133,8 +140,9 @@ func (h *Handler) prependLinesTool() *mcp.Tool {
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"file_path": map[string]interface{}{"type": "string"},
-				"lines":     map[string]interface{}{"type": "string"},
+				"project_id": map[string]interface{}{"type": "string"},
+				"file_path":  map[string]interface{}{"type": "string"},
+				"lines":      map[string]interface{}{"type": "string"},
 			},
 			"required": []string{"file_path", "lines"},
 		},
@@ -148,6 +156,7 @@ func (h *Handler) surroundLinesWithBlockTool() *mcp.Tool {
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
 				"file_path":  map[string]interface{}{"type": "string"},
 				"start_line": map[string]interface{}{"type": "integer", "minimum": 1},
 				"end_line":   map[string]interface{}{"type": "integer", "minimum": 1},
@@ -163,6 +172,7 @@ func (h *Handler) surroundLinesWithBlockTool() *mcp.Tool {
 
 func (h *Handler) HandleReplaceLinesCode(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	var args struct {
+		ProjectID string `json:"project_id"`
 		FilePath  string `json:"file_path"`
 		StartLine int    `json:"start_line"`
 		EndLine   int    `json:"end_line"`
@@ -172,7 +182,7 @@ func (h *Handler) HandleReplaceLinesCode(ctx context.Context, req *mcp.CallToolR
 		return nil, err
 	}
 
-	return h.modifyFileLines(args.FilePath, func(lines []string) ([]string, error) {
+	return h.modifyFileLines(args.ProjectID, args.FilePath, func(lines []string) ([]string, error) {
 		if args.StartLine < 1 || args.EndLine > len(lines) || args.StartLine > args.EndLine {
 			return nil, fmt.Errorf("invalid line range: %d-%d (file has %d lines)", args.StartLine, args.EndLine, len(lines))
 		}
@@ -190,22 +200,26 @@ func (h *Handler) HandleReplaceLinesCode(ctx context.Context, req *mcp.CallToolR
 }
 
 // Helper
-func (h *Handler) modifyFileLines(filePath string, modifier func([]string) ([]string, error)) (*mcp.CallToolResult, error) {
-	projects := h.Manager.ListProjects()
-	var projectRoot string
-	for _, id := range projects {
-		p, _ := h.Manager.GetProject(id)
-		if strings.HasPrefix(filePath, p.RootPath) {
-			projectRoot = p.RootPath
-			break
+func (h *Handler) modifyFileLines(projectID string, filePath string, modifier func([]string) ([]string, error)) (*mcp.CallToolResult, error) {
+	p, err := h.getProject(projectID)
+	if err != nil {
+		// Fallback for absolute paths if project not found
+		if strings.Contains(filePath, ":") || strings.HasPrefix(filePath, "/") {
+			projects := h.Manager.ListProjects()
+			for _, id := range projects {
+				proj, _ := h.Manager.GetProject(id)
+				if strings.HasPrefix(filePath, proj.RootPath) {
+					p = proj
+					break
+				}
+			}
+		}
+		if p == nil {
+			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "Project not found and file path is not within any active workspace."}}}, nil
 		}
 	}
 
-	if projectRoot == "" {
-		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "File code edit is only allowed within active workspaces."}}}, nil
-	}
-
-	absPath, err := fs.NormalizePath(projectRoot, filePath)
+	absPath, err := fs.NormalizePath(p.RootPath, filePath)
 	if err != nil {
 		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, nil
 	}
@@ -240,6 +254,7 @@ func (h *Handler) applyPatchTool() *mcp.Tool {
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
+				"project_id":    map[string]interface{}{"type": "string"},
 				"file_path":     map[string]interface{}{"type": "string"},
 				"patch_content": map[string]interface{}{"type": "string"},
 			},
@@ -255,6 +270,7 @@ func (h *Handler) previewPatchTool() *mcp.Tool {
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
+				"project_id":    map[string]interface{}{"type": "string"},
 				"file_path":     map[string]interface{}{"type": "string"},
 				"patch_content": map[string]interface{}{"type": "string"},
 			},
@@ -265,6 +281,7 @@ func (h *Handler) previewPatchTool() *mcp.Tool {
 
 func (h *Handler) HandleApplyPatch(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	var args struct {
+		ProjectID    string `json:"project_id"`
 		FilePath     string `json:"file_path"`
 		PatchContent string `json:"patch_content"`
 	}
@@ -272,7 +289,7 @@ func (h *Handler) HandleApplyPatch(ctx context.Context, req *mcp.CallToolRequest
 		return nil, err
 	}
 
-	return h.modifyFileLines(args.FilePath, func(lines []string) ([]string, error) {
+	return h.modifyFileLines(args.ProjectID, args.FilePath, func(lines []string) ([]string, error) {
 		original := strings.Join(lines, "\n")
 		patched, err := h.simpleApplyPatch(original, args.PatchContent)
 		if err != nil {
@@ -284,6 +301,7 @@ func (h *Handler) HandleApplyPatch(ctx context.Context, req *mcp.CallToolRequest
 
 func (h *Handler) HandlePreviewPatch(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	var args struct {
+		ProjectID    string `json:"project_id"`
 		FilePath     string `json:"file_path"`
 		PatchContent string `json:"patch_content"`
 	}
@@ -291,22 +309,27 @@ func (h *Handler) HandlePreviewPatch(ctx context.Context, req *mcp.CallToolReque
 		return nil, err
 	}
 
-	// Read file (duplicated logic from modifyFileLines roughly)
-	projects := h.Manager.ListProjects()
-	var absPath string
-	for _, id := range projects {
-		p, _ := h.Manager.GetProject(id)
-		if strings.HasPrefix(args.FilePath, p.RootPath) {
-			path, err := fs.NormalizePath(p.RootPath, args.FilePath)
-			if err == nil {
-				absPath = path
-				break
+	p, err := h.getProject(args.ProjectID)
+	if err != nil {
+		// Fallback for preview
+		if strings.Contains(args.FilePath, ":") || strings.HasPrefix(args.FilePath, "/") {
+			projects := h.Manager.ListProjects()
+			for _, id := range projects {
+				proj, _ := h.Manager.GetProject(id)
+				if strings.HasPrefix(args.FilePath, proj.RootPath) {
+					p = proj
+					break
+				}
 			}
+		}
+		if p == nil {
+			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "Project not found"}}}, nil
 		}
 	}
 
-	if absPath == "" {
-		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "File not found in active workspaces"}}}, nil
+	absPath, err := fs.NormalizePath(p.RootPath, args.FilePath)
+	if err != nil {
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, nil
 	}
 
 	content, err := os.ReadFile(absPath)

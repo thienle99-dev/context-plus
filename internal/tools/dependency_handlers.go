@@ -18,7 +18,7 @@ func (h *Handler) getImportGraphTool() *mcp.Tool {
 			"properties": map[string]interface{}{
 				"project_id": map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -31,7 +31,7 @@ func (h *Handler) HandleGetImportGraph(ctx context.Context, req *mcp.CallToolReq
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func (h *Handler) detectCircularDependenciesTool() *mcp.Tool {
 			"properties": map[string]interface{}{
 				"project_id": map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -74,7 +74,7 @@ func (h *Handler) HandleDetectCircularDependencies(ctx context.Context, req *mcp
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +117,7 @@ func (h *Handler) analyzeUnusedImportsTool() *mcp.Tool {
 				"project_id": map[string]interface{}{"type": "string"},
 				"file_path":  map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "file_path"},
+			"required": []string{"file_path"},
 		},
 	}
 }
@@ -131,7 +131,7 @@ func (h *Handler) HandleAnalyzeUnusedImports(ctx context.Context, req *mcp.CallT
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +174,7 @@ func (h *Handler) getDependencyImpactTool() *mcp.Tool {
 				"project_id":   map[string]interface{}{"type": "string"},
 				"package_path": map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "package_path"},
+			"required": []string{"package_path"},
 		},
 	}
 }
@@ -188,7 +188,7 @@ func (h *Handler) HandleGetDependencyImpact(ctx context.Context, req *mcp.CallTo
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}

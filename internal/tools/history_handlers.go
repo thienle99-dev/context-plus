@@ -25,7 +25,7 @@ func (h *Handler) getFileHistoryTool() *mcp.Tool {
 				"file_path":  map[string]interface{}{"type": "string"},
 				"limit":      map[string]interface{}{"type": "integer", "default": 10},
 			},
-			"required": []string{"project_id", "file_path"},
+			"required": []string{"file_path"},
 		},
 	}
 }
@@ -44,7 +44,7 @@ func (h *Handler) HandleGetFileHistory(ctx context.Context, req *mcp.CallToolReq
 		args.Limit = 10
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +95,7 @@ func (h *Handler) getChangeLogTool() *mcp.Tool {
 				"project_id": map[string]interface{}{"type": "string"},
 				"limit":      map[string]interface{}{"type": "integer", "default": 20},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -113,7 +113,7 @@ func (h *Handler) HandleGetChangeLog(ctx context.Context, req *mcp.CallToolReque
 		args.Limit = 20
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +164,7 @@ func (h *Handler) getCodeMetricsTool() *mcp.Tool {
 				"project_id": map[string]interface{}{"type": "string"},
 				"file_path":  map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -178,7 +178,7 @@ func (h *Handler) HandleGetCodeMetrics(ctx context.Context, req *mcp.CallToolReq
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}

@@ -20,7 +20,7 @@ func (h *Handler) getDiagnosticsTool() *mcp.Tool {
 				"project_id": map[string]interface{}{"type": "string"},
 				"file_path":  map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "file_path"},
+			"required": []string{"file_path"},
 		},
 	}
 }
@@ -34,7 +34,7 @@ func (h *Handler) HandleGetDiagnostics(ctx context.Context, req *mcp.CallToolReq
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,6 @@ func (h *Handler) HandleGetDiagnostics(ctx context.Context, req *mcp.CallToolReq
 		return nil, fmt.Errorf("failed to get LSP client: %w", err)
 	}
 
-	// Ensure file is open/known?
-	// For now, just check diagnostics map.
 	// Construct URI
 	uri := "file://" + args.FilePath
 	// Windows fix
@@ -69,19 +67,8 @@ func (h *Handler) HandleGetDiagnostics(ctx context.Context, req *mcp.CallToolReq
 		uri = "file:///" + filepath.ToSlash(args.FilePath)
 	}
 
-	// Wait briefly if just started?
-	// Real implementation should handle didOpen
-
 	// Access diagnostics
 	diags := client.GetDiagnostics(uri)
-
-	// If empty, maybe wait a bit?
-	if len(diags) == 0 {
-		// Attempt to Open file to trigger diagnostics
-		// client.Notify("textDocument/didOpen", ...)
-		// This is complex for a simple handler.
-		// Return "No diagnostics found (yet)"
-	}
 
 	out, _ := json.MarshalIndent(diags, "", "  ")
 	return &mcp.CallToolResult{
@@ -105,7 +92,7 @@ func (h *Handler) getHoverInfoTool() *mcp.Tool {
 				"line":       map[string]interface{}{"type": "integer"},
 				"character":  map[string]interface{}{"type": "integer"},
 			},
-			"required": []string{"project_id", "file_path", "line", "character"},
+			"required": []string{"file_path", "line", "character"},
 		},
 	}
 }
@@ -121,7 +108,7 @@ func (h *Handler) HandleGetHoverInfo(ctx context.Context, req *mcp.CallToolReque
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +148,7 @@ func (h *Handler) gotoDefinitionLSPTool() *mcp.Tool {
 				"line":       map[string]interface{}{"type": "integer"},
 				"character":  map[string]interface{}{"type": "integer"},
 			},
-			"required": []string{"project_id", "file_path", "line", "character"},
+			"required": []string{"file_path", "line", "character"},
 		},
 	}
 }
@@ -177,7 +164,7 @@ func (h *Handler) HandleGotoDefinitionLSP(ctx context.Context, req *mcp.CallTool
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -212,7 +199,7 @@ func (h *Handler) getCompletionsTool() *mcp.Tool {
 				"line":       map[string]interface{}{"type": "integer"},
 				"character":  map[string]interface{}{"type": "integer"},
 			},
-			"required": []string{"project_id", "file_path", "line", "character"},
+			"required": []string{"file_path", "line", "character"},
 		},
 	}
 }
@@ -228,7 +215,7 @@ func (h *Handler) HandleGetCompletions(ctx context.Context, req *mcp.CallToolReq
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}

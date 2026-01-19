@@ -21,7 +21,7 @@ func (h *Handler) analyzeDependencyVulnerabilitiesTool() *mcp.Tool {
 					"description": "Project identifier",
 				},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -34,7 +34,7 @@ func (h *Handler) HandleAnalyzeDependencyVulnerabilities(ctx context.Context, re
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func (h *Handler) checkLicenseComplianceTool() *mcp.Tool {
 					"description": "Project identifier",
 				},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -111,7 +111,7 @@ func (h *Handler) HandleCheckLicenseCompliance(ctx context.Context, req *mcp.Cal
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}

@@ -27,7 +27,7 @@ func (h *Handler) analyzeGitHistoryTool() *mcp.Tool {
 					"default":     90,
 				},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -45,7 +45,7 @@ func (h *Handler) HandleAnalyzeGitHistory(ctx context.Context, req *mcp.CallTool
 		args.SinceDays = 90
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ func (h *Handler) getFileBlameTool() *mcp.Tool {
 					"description": "File path to get blame for",
 				},
 			},
-			"required": []string{"project_id", "file_path"},
+			"required": []string{"file_path"},
 		},
 	}
 }
@@ -115,7 +115,7 @@ func (h *Handler) HandleGetFileBlame(ctx context.Context, req *mcp.CallToolReque
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +156,7 @@ func (h *Handler) getCommitImpactTool() *mcp.Tool {
 					"description": "Git commit hash",
 				},
 			},
-			"required": []string{"project_id", "commit_hash"},
+			"required": []string{"commit_hash"},
 		},
 	}
 }
@@ -170,7 +170,7 @@ func (h *Handler) HandleGetCommitImpact(ctx context.Context, req *mcp.CallToolRe
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +214,7 @@ func (h *Handler) trackCodeOwnershipTool() *mcp.Tool {
 					"description": "File path to analyze ownership",
 				},
 			},
-			"required": []string{"project_id", "file_path"},
+			"required": []string{"file_path"},
 		},
 	}
 }
@@ -228,7 +228,7 @@ func (h *Handler) HandleTrackCodeOwnership(ctx context.Context, req *mcp.CallToo
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}

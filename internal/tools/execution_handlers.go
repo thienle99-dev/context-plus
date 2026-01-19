@@ -23,7 +23,7 @@ func (h *Handler) runTestsTool() *mcp.Tool {
 				"path":       map[string]interface{}{"type": "string", "description": "Specific path/package to test"},
 				"verbose":    map[string]interface{}{"type": "boolean"},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -38,7 +38,7 @@ func (h *Handler) HandleRunTests(ctx context.Context, req *mcp.CallToolRequest) 
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -54,8 +54,6 @@ func (h *Handler) HandleRunTests(ctx context.Context, req *mcp.CallToolRequest) 
 			testArgs = append(testArgs, "-v")
 		}
 		if args.Path != "" {
-			// Normalize path to package
-			// If path is relative file, convert to package
 			testArgs = append(testArgs, args.Path)
 		} else {
 			testArgs = append(testArgs, "./...")
@@ -63,7 +61,6 @@ func (h *Handler) HandleRunTests(ctx context.Context, req *mcp.CallToolRequest) 
 		cmd = exec.Command("go", testArgs...)
 	} else if _, err := os.Stat(filepath.Join(p.RootPath, "package.json")); err == nil {
 		// Node project
-		// Use npm or yarn or pnpm
 		manager := "npm"
 		if _, err := os.Stat(filepath.Join(p.RootPath, "pnpm-lock.yaml")); err == nil {
 			manager = "pnpm"
@@ -73,7 +70,7 @@ func (h *Handler) HandleRunTests(ctx context.Context, req *mcp.CallToolRequest) 
 
 		cmdArgs := []string{"test"}
 		if args.Path != "" {
-			cmdArgs = append(cmdArgs, args.Path) // passed to script
+			cmdArgs = append(cmdArgs, args.Path)
 		}
 		cmd = exec.Command(manager, cmdArgs...)
 	} else {
@@ -88,7 +85,6 @@ func (h *Handler) HandleRunTests(ctx context.Context, req *mcp.CallToolRequest) 
 	err = cmd.Run()
 	output := stdout.String() + stderr.String()
 
-	// Truncate output if too long (e.g. 50KB)
 	if len(output) > 50000 {
 		output = output[:50000] + "\n... (output truncated)"
 	}
@@ -117,7 +113,7 @@ func (h *Handler) runLinterTool() *mcp.Tool {
 			"properties": map[string]interface{}{
 				"project_id": map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -130,7 +126,7 @@ func (h *Handler) HandleRunLinter(ctx context.Context, req *mcp.CallToolRequest)
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -139,14 +135,12 @@ func (h *Handler) HandleRunLinter(ctx context.Context, req *mcp.CallToolRequest)
 	cwd := p.RootPath
 
 	if _, err := os.Stat(filepath.Join(p.RootPath, "go.mod")); err == nil {
-		// Try golangci-lint, fall back to go vet
 		if _, err := exec.LookPath("golangci-lint"); err == nil {
 			cmd = exec.Command("golangci-lint", "run")
 		} else {
 			cmd = exec.Command("go", "vet", "./...")
 		}
 	} else if _, err := os.Stat(filepath.Join(p.RootPath, "package.json")); err == nil {
-		// Run npm run lint if exists
 		cmd = exec.Command("npm", "run", "lint")
 	} else {
 		return nil, fmt.Errorf("could not detect linter")
@@ -183,7 +177,7 @@ func (h *Handler) installDependenciesTool() *mcp.Tool {
 			"properties": map[string]interface{}{
 				"project_id": map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -196,7 +190,7 @@ func (h *Handler) HandleInstallDependencies(ctx context.Context, req *mcp.CallTo
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}

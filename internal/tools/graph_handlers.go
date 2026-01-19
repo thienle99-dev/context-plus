@@ -22,7 +22,7 @@ func (h *Handler) getCallGraphTool() *mcp.Tool {
 				"file_path":   map[string]interface{}{"type": "string"},
 				"depth":       map[string]interface{}{"type": "integer", "default": 1},
 			},
-			"required": []string{"project_id", "symbol_name", "file_path"},
+			"required": []string{"symbol_name", "file_path"},
 		},
 	}
 }
@@ -42,7 +42,7 @@ func (h *Handler) HandleGetCallGraph(ctx context.Context, req *mcp.CallToolReque
 		args.Depth = 1
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +92,7 @@ func (h *Handler) getReverseCallGraphTool() *mcp.Tool {
 				"symbol_name": map[string]interface{}{"type": "string"},
 				"file_path":   map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "symbol_name", "file_path"},
+			"required": []string{"symbol_name", "file_path"},
 		},
 	}
 }
@@ -107,7 +107,7 @@ func (h *Handler) HandleGetReverseCallGraph(ctx context.Context, req *mcp.CallTo
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +155,7 @@ func (h *Handler) getArchitectureMapTool() *mcp.Tool {
 			"properties": map[string]interface{}{
 				"project_id": map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -168,7 +168,7 @@ func (h *Handler) HandleGetArchitectureMap(ctx context.Context, req *mcp.CallToo
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}

@@ -18,7 +18,7 @@ func (h *Handler) listFilesTool() *mcp.Tool {
 			"properties": map[string]interface{}{
 				"project_id": map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id"},
+			"required": []string{},
 		},
 	}
 }
@@ -31,7 +31,7 @@ func (h *Handler) HandleListFiles(ctx context.Context, req *mcp.CallToolRequest)
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (h *Handler) readFileTool() *mcp.Tool {
 				"project_id": map[string]interface{}{"type": "string"},
 				"path":       map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "path"},
+			"required": []string{"path"},
 		},
 	}
 }
@@ -76,7 +76,7 @@ func (h *Handler) HandleReadFile(ctx context.Context, req *mcp.CallToolRequest) 
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ func (h *Handler) readFileSymbolsTool() *mcp.Tool {
 				"project_id": map[string]interface{}{"type": "string"},
 				"path":       map[string]interface{}{"type": "string"},
 			},
-			"required": []string{"project_id", "path"},
+			"required": []string{"path"},
 		},
 	}
 }
@@ -124,7 +124,7 @@ func (h *Handler) HandleReadFileSymbols(ctx context.Context, req *mcp.CallToolRe
 		return nil, err
 	}
 
-	p, err := h.Manager.GetProject(args.ProjectID)
+	p, err := h.getProject(args.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -132,14 +132,10 @@ func (h *Handler) HandleReadFileSymbols(ctx context.Context, req *mcp.CallToolRe
 	relPath, err := fs.RelPath(p.RootPath, args.Path)
 	if err != nil {
 		// try normalizing if absolute provided, assuming args.Path might be absolute or relative
-		// Actually store expects relative path usually if indexed that way.
-		// Let's try to normalize it.
 		absPath, err2 := fs.NormalizePath(p.RootPath, args.Path)
 		if err2 == nil {
 			relPath, _ = fs.RelPath(p.RootPath, absPath)
 		} else {
-			// If normalization failed, maybe it's already relative?
-			// But existing fs.RelPath tries to match root.
 			return nil, err
 		}
 	}
