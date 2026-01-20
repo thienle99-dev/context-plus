@@ -30,9 +30,16 @@ type Indexer struct {
 
 	ctx    context.Context
 	cancel context.CancelFunc
+
+	config  Config
+	metrics Metrics
+	mu      sync.RWMutex // Protects metrics
 }
 
-func NewIndexer(s *store.Store, root string, embedder embeddings.Embedder) *Indexer {
+func NewIndexer(s *store.Store, root string, embedder embeddings.Embedder, cfg Config) *Indexer {
+	if cfg.WorkerCount == 0 {
+		cfg = DefaultConfig()
+	}
 	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	ctx, cancel := context.WithCancel(context.Background())
 	ix := &Indexer{
@@ -40,12 +47,13 @@ func NewIndexer(s *store.Store, root string, embedder embeddings.Embedder) *Inde
 		rootPath: root,
 		embedder: embedder,
 		logger:   logger,
-		jobs:     make(chan string, 1000),
+		jobs:     make(chan string, cfg.QueueSize),
 		quit:     make(chan struct{}),
 		ctx:      ctx,
 		cancel:   cancel,
+		config:   cfg,
 	}
-	ix.StartWorkers(4)
+	ix.StartWorkers(cfg.WorkerCount)
 	return ix
 }
 
@@ -56,16 +64,43 @@ func (i *Indexer) StartWorkers(count int) {
 	}
 }
 
+func (i *Indexer) updateMetrics(fn func(*Metrics)) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	fn(&i.metrics)
+}
+
+func (i *Indexer) GetMetrics() Metrics {
+	i.mu.RLock()
+	defer i.mu.RUnlock()
+	return i.metrics
+}
+
 func (i *Indexer) worker() {
 	defer i.wg.Done()
 	for {
 		select {
 		case path := <-i.jobs:
+			_ = time.Now()
+
+			// Update queue depth metric
+			i.updateMetrics(func(m *Metrics) {
+				m.QueueDepth = len(i.jobs)
+			})
+
 			if err := i.indexFile(i.ctx, path); err != nil {
 				if err != context.Canceled {
 					i.logger.Error("Failed to index file", "path", path, "error", err)
+					i.updateMetrics(func(m *Metrics) { m.Errors++ })
 				}
+			} else {
+				i.updateMetrics(func(m *Metrics) {
+					m.TotalIndexed++
+					m.LastIndexed = time.Now()
+					// Simple EWMA or instantaneous rate could go here
+				})
 			}
+
 		case <-i.quit:
 			return
 		case <-i.ctx.Done():

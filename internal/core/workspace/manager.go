@@ -93,7 +93,7 @@ func (m *Manager) InitProject(rootPath, projectID string, useCentralDB bool) (*P
 		embedder = &embeddings.NoOpEmbedder{}
 	}
 
-	idx := indexer.NewIndexer(s, absRoot, embedder)
+	idx := indexer.NewIndexer(s, absRoot, embedder, indexer.DefaultConfig())
 
 	w, err := watcher.NewWatcher(idx, absRoot)
 	if err != nil {

@@ -92,3 +92,114 @@ func (h *Handler) HandleSearchCode(ctx context.Context, req *mcp.CallToolRequest
 		},
 	}, nil
 }
+
+func (h *Handler) parallelSearchTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "parallel_search",
+		Description: "Perform multiple searches (keyword, semantic, etc.) in parallel and merge results.",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"queries": map[string]interface{}{
+					"type":        "array",
+					"items":       map[string]interface{}{"type": "string"},
+					"description": "List of search queries",
+				},
+				"modes": map[string]interface{}{
+					"type": "array",
+					"items": map[string]interface{}{
+						"type": "string",
+						"enum": []string{"keyword", "semantic"},
+					},
+					"description": "Modes corresponding to queries (or single mode for all)",
+				},
+				"limit": map[string]interface{}{"type": "integer", "default": 20},
+			},
+			"required": []string{"queries"},
+		},
+	}
+}
+
+func (h *Handler) HandleParallelSearch(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string   `json:"project_id"`
+		Queries   []string `json:"queries"`
+		Modes     []string `json:"modes"`
+		Limit     int      `json:"limit"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.getProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(args.Queries) == 0 {
+		return nil, fmt.Errorf("queries cannot be empty")
+	}
+
+	type searchResult struct {
+		Query string      `json:"query"`
+		Mode  string      `json:"mode"`
+		Data  interface{} `json:"data"`
+		Error string      `json:"error,omitempty"`
+	}
+
+	resultsChan := make(chan searchResult, len(args.Queries))
+
+	for i, q := range args.Queries {
+		mode := "keyword"
+		if len(args.Modes) > i {
+			mode = args.Modes[i]
+		} else if len(args.Modes) == 1 {
+			mode = args.Modes[0]
+		}
+
+		go func(query, mode string) {
+			var res interface{}
+			var err error
+
+			if mode == "semantic" {
+				if h.Embedder == nil {
+					err = fmt.Errorf("semantic search not enabled")
+				} else {
+					qVec, e := h.Embedder.Embed(query)
+					if e != nil {
+						err = e
+					} else {
+						res, err = p.Store.SearchCodeEmbeddings(ctx, qVec, args.Limit)
+					}
+				}
+			} else {
+				res, err = p.Store.SearchChunks(ctx, query, args.Limit)
+			}
+
+			errMsg := ""
+			if err != nil {
+				errMsg = err.Error()
+			}
+
+			resultsChan <- searchResult{
+				Query: query,
+				Mode:  mode,
+				Data:  res,
+				Error: errMsg,
+			}
+		}(q, mode)
+	}
+
+	var combinedResults []searchResult
+	for i := 0; i < len(args.Queries); i++ {
+		combinedResults = append(combinedResults, <-resultsChan)
+	}
+
+	out, _ := json.MarshalIndent(combinedResults, "", "  ")
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{
+			&mcp.TextContent{Text: string(out)},
+		},
+	}, nil
+}

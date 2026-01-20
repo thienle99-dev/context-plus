@@ -56,7 +56,7 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
   - Output: `[{tool, result, error}, ...]` với kết quả từng tool.
   - Lợi ích: Giảm latency từ N round-trips xuống 1, đặc biệt khi agent cần gather nhiều thông tin.
 
-- [ ] **`execute_workflow`** - Workflow Orchestration
+- [x] **`execute_workflow`** - Workflow Orchestration
   - Định nghĩa workflow template (JSON/YAML) với các bước và dependencies.
   - Ví dụ: `["init_index", "summarize_codebase", "get_architecture_map"]` với auto-retry và error handling.
   - Hỗ trợ conditional steps (`if`, `when`) và parallel execution.
@@ -80,37 +80,37 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
   - Output: Cached result nếu còn valid, hoặc `null` nếu expired.
   - Lợi ích: Tránh tính toán lại cho queries giống nhau trong cùng session.
 
-- [ ] **`multi_file_operation`** - Multi-file Operations
+- [x] **`multi_file_operation`** - Multi-file Operations
   - Thực hiện operation trên nhiều files cùng lúc (read, compress, get_symbols, get_diagnostics).
   - Input: `operation`, `file_paths[]`, `options`
   - Output: `{file_path: result, ...}` với error handling per-file.
   - Lợi ích: Giảm số lần gọi tool khi agent cần xử lý nhiều files.
 
-- [ ] **`plan_query_execution`** - Query Planning
+- [x] **`plan_query_execution`** - Query Planning
   - Phân tích query phức tạp và suggest execution plan tối ưu.
   - Input: `query` (ví dụ: "Find all functions that call X and are not tested")
   - Output: `{steps: [{tool, args, estimated_tokens}, ...], total_estimated_tokens, parallelizable: bool}`
   - Lợi ích: Agent biết trước cost và có thể optimize execution plan.
 
-- [ ] **`chain_tool_results`** - Context Chaining
+- [x] **`chain_tool_results`** - Context Chaining
   - Chain kết quả từ tool này làm input cho tool khác tự động.
   - Input: `[{tool, args}, ...]` với `use_previous_result: true`
   - Output: Final result với intermediate results được pass qua.
   - Lợi ích: Giảm token usage khi agent cần chain nhiều tools (ví dụ: search → read → analyze).
 
-- [ ] **`parallel_search`** - Parallel Multi-query Search
+- [x] **`parallel_search`** - Parallel Multi-query Search
   - Thực hiện nhiều searches cùng lúc (text + semantic + symbol) và merge results.
   - Input: `queries[]`, `modes[]` (keyword/semantic/symbol)
   - Output: Merged và ranked results từ tất cả queries.
   - Lợi ích: Agent không cần gọi nhiều lần `search_code` với các modes khác nhau.
 
-- [ ] **`auto_retry_with_fallback`** - Smart Retry Logic
+- [x] **`auto_retry_with_fallback`** - Smart Retry Logic
   - Tự động retry failed operations với exponential backoff và fallback strategies.
   - Input: `tool`, `args`, `max_retries`, `fallback_tool` (optional)
   - Output: Result từ retry hoặc fallback.
   - Lợi ích: Giảm manual retry logic trong agent, tăng reliability.
 
-- [ ] **`get_project_health`** - Quick Health Check
+- [x] **`get_project_health`** - Quick Health Check
   - Trả về health status của project (indexing status, errors, warnings, metrics summary).
   - Input: `project_id`
   - Output: `{index_status, error_count, last_index_time, metrics_summary}`
@@ -132,16 +132,16 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
 
 ## 3. Indexer & Watcher (`internal/indexer`, `internal/watcher`)
 
-- [ ] **Backpressure & cấu hình worker**
+- [x] **Backpressure & cấu hình worker**
   - Cho phép cấu hình số lượng worker & kích thước queue qua config/environment.
   - Thêm metric đơn giản (queue depth, processing rate) để nhận biết bottleneck.
-- [ ] **Incremental indexing an toàn hơn**
+- [x] **Incremental indexing an toàn hơn**
   - Xem lại luồng `RefreshIndex` để:
     - Hạn chế race giữa watcher & manual refresh.
     - Có log rõ ràng khi file bị xóa, move, hoặc fail khi read.
-- [ ] **Chiến lược indexing theo ưu tiên**
+- [x] **Chiến lược indexing theo ưu tiên**
   - Ưu tiên file “nóng” (thay đổi gần đây, nhiều references, hoặc liên quan đến query gần nhất).
-- [ ] **Unit test cho indexer pipeline**
+- [x] **Unit test cho indexer pipeline**
   - Thêm test bao phủ:
     - File unchanged (skip re-index).
     - New file, deleted file, changed hash.
