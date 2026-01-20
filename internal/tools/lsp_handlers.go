@@ -123,7 +123,7 @@ func (h *Handler) HandleGetHoverInfo(ctx context.Context, req *mcp.CallToolReque
 		return nil, err
 	}
 
-	res, err := client.Hover(fileToURI(args.FilePath), args.Line, args.Character)
+	res, err := client.Hover(ctx, fileToURI(args.FilePath), args.Line, args.Character)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +178,7 @@ func (h *Handler) HandleGotoDefinitionLSP(ctx context.Context, req *mcp.CallTool
 		return nil, err
 	}
 
-	res, err := client.Definition(fileToURI(args.FilePath), args.Line, args.Character)
+	res, err := client.Definition(ctx, fileToURI(args.FilePath), args.Line, args.Character)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +229,7 @@ func (h *Handler) HandleGetCompletions(ctx context.Context, req *mcp.CallToolReq
 		return nil, err
 	}
 
-	res, err := client.Completion(fileToURI(args.FilePath), args.Line, args.Character)
+	res, err := client.Completion(ctx, fileToURI(args.FilePath), args.Line, args.Character)
 	if err != nil {
 		return nil, err
 	}

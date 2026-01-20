@@ -184,12 +184,12 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
 
 ## 6. LSP Integration (`internal/lsp`)
 
-- [ ] **Quản lý lifecycle LSP client**
+- [x] **Quản lý lifecycle LSP client**
   - Đảm bảo khởi tạo/đóng LSP server clean, retry logic khi server chết.
   - Thống nhất config (đường dẫn `gopls`, `tsserver`, flags).
-- [ ] **Timeout & fallback**
+- [x] **Timeout & fallback**
   - Thêm timeout rõ ràng cho call LSP; nếu LSP chậm hoặc fail, trả fallback hợp lý và log cảnh báo thay vì chặn request.
-- [ ] **Test integration nhẹ**
+- [x] **Test integration nhẹ**
   - Thêm test/integration nhỏ với fake LSP hoặc protocol-level mock để tránh regression cho các tool như `get_diagnostics`, `goto_definition_lsp`, `get_completions`.
 
 ---

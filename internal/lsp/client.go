@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 type Client struct {
@@ -26,6 +28,8 @@ type Client struct {
 	// Store diagnostics for retrieval
 	Diagnostics map[string][]Diagnostic
 	diagMu      sync.RWMutex
+
+	running bool
 }
 
 func NewClient(command string, args []string) *Client {
@@ -38,26 +42,55 @@ func NewClient(command string, args []string) *Client {
 	}
 }
 
-func (c *Client) Start() error {
-	var err error
-	c.stdin, err = c.cmd.StdinPipe()
-	if err != nil {
-		return err
+func NewClientWithStreams(in io.WriteCloser, out io.ReadCloser) *Client {
+	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	return &Client{
+		stdin:       in,
+		stdout:      out,
+		logger:      logger,
+		pending:     make(map[int]chan Response),
+		Diagnostics: make(map[string][]Diagnostic),
 	}
-	c.stdout, err = c.cmd.StdoutPipe()
-	if err != nil {
-		return err
+}
+
+func (c *Client) Start() error {
+	if c.cmd != nil {
+		var err error
+		c.stdin, err = c.cmd.StdinPipe()
+		if err != nil {
+			return err
+		}
+		c.stdout, err = c.cmd.StdoutPipe()
+		if err != nil {
+			return err
+		}
+
+		if err := c.cmd.Start(); err != nil {
+			return err
+		}
+	} else if c.stdin == nil || c.stdout == nil {
+		return fmt.Errorf("client not initialized with command or streams")
 	}
 
-	if err := c.cmd.Start(); err != nil {
-		return err
-	}
+	c.mu.Lock()
+	c.running = true
+	c.mu.Unlock()
 
 	go c.listen()
 	return nil
 }
 
+func (c *Client) IsRunning() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.running
+}
+
 func (c *Client) Stop() error {
+	c.mu.Lock()
+	c.running = false
+	c.mu.Unlock()
+
 	if c.cmd != nil && c.cmd.Process != nil {
 		return c.cmd.Process.Kill()
 	}
@@ -65,6 +98,10 @@ func (c *Client) Stop() error {
 }
 
 func (c *Client) Call(method string, params interface{}) (json.RawMessage, error) {
+	return c.CallContext(context.Background(), method, params)
+}
+
+func (c *Client) CallContext(ctx context.Context, method string, params interface{}) (json.RawMessage, error) {
 	c.mu.Lock()
 	c.seq++
 	id := c.seq
@@ -86,12 +123,18 @@ func (c *Client) Call(method string, params interface{}) (json.RawMessage, error
 		return nil, err
 	}
 
-	resp := <-ch
-	if resp.Error != nil {
-		return nil, fmt.Errorf("LSP error %d: %s", resp.Error.Code, resp.Error.Message)
+	select {
+	case <-ctx.Done():
+		c.mu.Lock()
+		delete(c.pending, id)
+		c.mu.Unlock()
+		return nil, ctx.Err()
+	case resp := <-ch:
+		if resp.Error != nil {
+			return nil, fmt.Errorf("LSP error %d: %s", resp.Error.Code, resp.Error.Message)
+		}
+		return resp.Result, nil
 	}
-
-	return resp.Result, nil
 }
 
 func (c *Client) Notify(method string, params interface{}) error {
@@ -217,7 +260,10 @@ func (c *Client) Initialize(rootURI string) error {
 		},
 	}
 
-	_, err := c.Call("initialize", params)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	_, err := c.CallContext(ctx, "initialize", params)
 	if err != nil {
 		return err
 	}
@@ -237,12 +283,12 @@ func (c *Client) GetDiagnostics(uri string) []Diagnostic {
 	return nil
 }
 
-func (c *Client) Hover(uri string, line, char int) (*Hover, error) {
+func (c *Client) Hover(ctx context.Context, uri string, line, char int) (*Hover, error) {
 	params := TextDocumentPositionParams{
 		TextDocument: TextDocumentIdentifier{URI: uri},
 		Position:     Position{Line: line, Character: char},
 	}
-	res, err := c.Call("textDocument/hover", params)
+	res, err := c.CallContext(ctx, "textDocument/hover", params)
 	if err != nil {
 		return nil, err
 	}
@@ -258,12 +304,12 @@ func (c *Client) Hover(uri string, line, char int) (*Hover, error) {
 	return &h, nil
 }
 
-func (c *Client) Definition(uri string, line, char int) ([]Location, error) {
+func (c *Client) Definition(ctx context.Context, uri string, line, char int) ([]Location, error) {
 	params := TextDocumentPositionParams{
 		TextDocument: TextDocumentIdentifier{URI: uri},
 		Position:     Position{Line: line, Character: char},
 	}
-	res, err := c.Call("textDocument/definition", params)
+	res, err := c.CallContext(ctx, "textDocument/definition", params)
 	if err != nil {
 		return nil, err
 	}
@@ -285,14 +331,14 @@ func (c *Client) Definition(uri string, line, char int) ([]Location, error) {
 	return nil, fmt.Errorf("invalid definition result")
 }
 
-func (c *Client) Completion(uri string, line, char int) (*CompletionList, error) {
+func (c *Client) Completion(ctx context.Context, uri string, line, char int) (*CompletionList, error) {
 	params := CompletionParams{
 		TextDocumentPositionParams: TextDocumentPositionParams{
 			TextDocument: TextDocumentIdentifier{URI: uri},
 			Position:     Position{Line: line, Character: char},
 		},
 	}
-	res, err := c.Call("textDocument/completion", params)
+	res, err := c.CallContext(ctx, "textDocument/completion", params)
 	if err != nil {
 		return nil, err
 	}

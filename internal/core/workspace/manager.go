@@ -103,7 +103,7 @@ func (m *Manager) InitProject(rootPath, projectID string, useCentralDB bool) (*P
 		return nil, err
 	}
 
-	lspMgr := lsp.NewManager(absRoot)
+	lspMgr := lsp.NewManager(absRoot, lsp.DefaultConfig())
 
 	p := &Project{
 		ID:       projectID,
