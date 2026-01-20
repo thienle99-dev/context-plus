@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -43,17 +44,17 @@ type RefactoringOpportunity struct {
 	Reason          string     `json:"reason"`
 }
 
-func (gb *GraphBuilder) FindSimilarCode(filePath string, minSimilarity float64) ([]SimilarCode, error) {
+func (gb *GraphBuilder) FindSimilarCode(ctx context.Context, filePath string, minSimilarity float64) ([]SimilarCode, error) {
 	if minSimilarity == 0 {
 		minSimilarity = 0.8
 	}
 
-	sourceChunks, err := gb.getCodeChunks(filePath)
+	sourceChunks, err := gb.getCodeChunks(ctx, filePath)
 	if err != nil {
 		return nil, err
 	}
 
-	allFiles, err := gb.store.ListFiles()
+	allFiles, err := gb.store.ListFiles(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +70,7 @@ func (gb *GraphBuilder) FindSimilarCode(filePath string, minSimilarity float64) 
 				continue
 			}
 
-			targetChunks, err := gb.getCodeChunks(file.Path)
+			targetChunks, err := gb.getCodeChunks(ctx, file.Path)
 			if err != nil {
 				continue
 			}
@@ -119,7 +120,7 @@ func (gb *GraphBuilder) FindSimilarCode(filePath string, minSimilarity float64) 
 	return results, nil
 }
 
-func (gb *GraphBuilder) GetCloneGroups(minCloneSize int, minSimilarity float64) ([]CloneGroup, error) {
+func (gb *GraphBuilder) GetCloneGroups(ctx context.Context, minCloneSize int, minSimilarity float64) ([]CloneGroup, error) {
 	if minCloneSize == 0 {
 		minCloneSize = 5
 	}
@@ -127,7 +128,7 @@ func (gb *GraphBuilder) GetCloneGroups(minCloneSize int, minSimilarity float64) 
 		minSimilarity = 0.9
 	}
 
-	files, err := gb.store.ListFiles()
+	files, err := gb.store.ListFiles(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +136,7 @@ func (gb *GraphBuilder) GetCloneGroups(minCloneSize int, minSimilarity float64) 
 	cloneMap := make(map[string][]CodeClone)
 
 	for _, file := range files {
-		chunks, err := gb.getCodeChunks(file.Path)
+		chunks, err := gb.getCodeChunks(ctx, file.Path)
 		if err != nil {
 			continue
 		}
@@ -191,7 +192,7 @@ func (gb *GraphBuilder) GetCloneGroups(minCloneSize int, minSimilarity float64) 
 		groupID++
 	}
 
-	similarGroups := gb.findSimilarCloneGroups(files, minCloneSize, minSimilarity)
+	similarGroups := gb.findSimilarCloneGroups(ctx, files, minCloneSize, minSimilarity)
 	groups = append(groups, similarGroups...)
 
 	sort.Slice(groups, func(i, j int) bool {
@@ -203,7 +204,7 @@ func (gb *GraphBuilder) GetCloneGroups(minCloneSize int, minSimilarity float64) 
 	return groups, nil
 }
 
-func (gb *GraphBuilder) findSimilarCloneGroups(files []store.FileMeta, minCloneSize int, minSimilarity float64) []CloneGroup {
+func (gb *GraphBuilder) findSimilarCloneGroups(ctx context.Context, files []store.FileMeta, minCloneSize int, minSimilarity float64) []CloneGroup {
 	type tokenGroup struct {
 		tokens []string
 		clones []CodeClone
@@ -212,7 +213,7 @@ func (gb *GraphBuilder) findSimilarCloneGroups(files []store.FileMeta, minCloneS
 	var tokenGroups []tokenGroup
 
 	for _, file := range files {
-		chunks, err := gb.getCodeChunks(file.Path)
+		chunks, err := gb.getCodeChunks(ctx, file.Path)
 		if err != nil {
 			continue
 		}
@@ -293,8 +294,8 @@ func (gb *GraphBuilder) findSimilarCloneGroups(files []store.FileMeta, minCloneS
 	return groups
 }
 
-func (gb *GraphBuilder) SuggestRefactoring(minCloneSize int, minSimilarity float64) ([]RefactoringOpportunity, error) {
-	groups, err := gb.GetCloneGroups(minCloneSize, minSimilarity)
+func (gb *GraphBuilder) SuggestRefactoring(ctx context.Context, minCloneSize int, minSimilarity float64) ([]RefactoringOpportunity, error) {
+	groups, err := gb.GetCloneGroups(ctx, minCloneSize, minSimilarity)
 	if err != nil {
 		return nil, err
 	}
@@ -344,8 +345,8 @@ func (gb *GraphBuilder) SuggestRefactoring(minCloneSize int, minSimilarity float
 	return opportunities, nil
 }
 
-func (gb *GraphBuilder) getCodeChunks(filePath string) ([]store.CodeChunk, error) {
-	return gb.store.SearchChunks(filePath, 1000)
+func (gb *GraphBuilder) getCodeChunks(ctx context.Context, filePath string) ([]store.CodeChunk, error) {
+	return gb.store.SearchChunks(ctx, filePath, 1000)
 }
 
 func tokenizeCode(code string) []string {

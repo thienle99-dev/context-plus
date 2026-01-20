@@ -2,6 +2,7 @@ package security
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"regexp"
 	"strings"
@@ -142,8 +143,8 @@ var commonVulnerabilities = []struct {
 	},
 }
 
-func (s *Scanner) ScanSecurityIssues(filePath string) ([]SecurityIssue, error) {
-	files, err := s.getFilesToScan(filePath)
+func (s *Scanner) ScanSecurityIssues(ctx context.Context, filePath string) ([]SecurityIssue, error) {
+	files, err := s.getFilesToScan(ctx, filePath)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +152,7 @@ func (s *Scanner) ScanSecurityIssues(filePath string) ([]SecurityIssue, error) {
 	var issues []SecurityIssue
 
 	for _, file := range files {
-		content, err := s.getFileContent(file.Path)
+		content, err := s.getFileContent(ctx, file.Path)
 		if err != nil {
 			continue
 		}
@@ -163,8 +164,8 @@ func (s *Scanner) ScanSecurityIssues(filePath string) ([]SecurityIssue, error) {
 	return issues, nil
 }
 
-func (s *Scanner) DetectHardcodedSecrets(filePath string) ([]SecretMatch, error) {
-	files, err := s.getFilesToScan(filePath)
+func (s *Scanner) DetectHardcodedSecrets(ctx context.Context, filePath string) ([]SecretMatch, error) {
+	files, err := s.getFilesToScan(ctx, filePath)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +173,7 @@ func (s *Scanner) DetectHardcodedSecrets(filePath string) ([]SecretMatch, error)
 	var secrets []SecretMatch
 
 	for _, file := range files {
-		content, err := s.getFileContent(file.Path)
+		content, err := s.getFileContent(ctx, file.Path)
 		if err != nil {
 			continue
 		}
@@ -184,8 +185,8 @@ func (s *Scanner) DetectHardcodedSecrets(filePath string) ([]SecretMatch, error)
 	return secrets, nil
 }
 
-func (s *Scanner) CheckSQLInjection(filePath string) ([]SQLInjectionRisk, error) {
-	files, err := s.getFilesToScan(filePath)
+func (s *Scanner) CheckSQLInjection(ctx context.Context, filePath string) ([]SQLInjectionRisk, error) {
+	files, err := s.getFilesToScan(ctx, filePath)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +194,7 @@ func (s *Scanner) CheckSQLInjection(filePath string) ([]SQLInjectionRisk, error)
 	var risks []SQLInjectionRisk
 
 	for _, file := range files {
-		content, err := s.getFileContent(file.Path)
+		content, err := s.getFileContent(ctx, file.Path)
 		if err != nil {
 			continue
 		}
@@ -305,12 +306,12 @@ func (s *Scanner) scanFileForSQLInjection(filePath, content string) []SQLInjecti
 	return risks
 }
 
-func (s *Scanner) getFilesToScan(filePath string) ([]store.FileMeta, error) {
+func (s *Scanner) getFilesToScan(ctx context.Context, filePath string) ([]store.FileMeta, error) {
 	if filePath == "" {
-		return s.store.ListFiles()
+		return s.store.ListFiles(ctx)
 	}
 
-	file, found, err := s.store.GetFile(filePath)
+	file, found, err := s.store.GetFile(ctx, filePath)
 	if err != nil {
 		return nil, err
 	}
@@ -321,8 +322,8 @@ func (s *Scanner) getFilesToScan(filePath string) ([]store.FileMeta, error) {
 	return []store.FileMeta{file}, nil
 }
 
-func (s *Scanner) getFileContent(filePath string) (string, error) {
-	chunks, err := s.store.SearchChunks(filePath, 1000)
+func (s *Scanner) getFileContent(ctx context.Context, filePath string) (string, error) {
+	chunks, err := s.store.SearchChunks(ctx, filePath, 1000)
 	if err != nil {
 		return "", err
 	}

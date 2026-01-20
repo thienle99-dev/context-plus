@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"sort"
 )
@@ -11,8 +12,8 @@ type ScoredChunk struct {
 	Score float32
 }
 
-func (s *Store) SearchCodeEmbeddings(queryVec []float32, limit int) ([]ScoredChunk, error) {
-	chunkVecs, err := s.GetAllChunkVectors()
+func (s *Store) SearchCodeEmbeddings(ctx context.Context, queryVec []float32, limit int) ([]ScoredChunk, error) {
+	chunkVecs, err := s.GetAllChunkVectors(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +46,7 @@ func (s *Store) SearchCodeEmbeddings(queryVec []float32, limit int) ([]ScoredChu
 
 	var results []ScoredChunk
 	for _, item := range scores {
-		chunk, err := s.GetChunk(item.id)
+		chunk, err := s.GetChunk(ctx, item.id)
 		if err == nil {
 			results = append(results, ScoredChunk{
 				CodeChunk: chunk,
@@ -56,8 +57,8 @@ func (s *Store) SearchCodeEmbeddings(queryVec []float32, limit int) ([]ScoredChu
 	return results, nil
 }
 
-func (s *Store) GetAllChunkVectors() (map[int64][]float32, error) {
-	rows, err := s.db.Query(`SELECT chunk_id, vector FROM vec_code`)
+func (s *Store) GetAllChunkVectors(ctx context.Context) (map[int64][]float32, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT chunk_id, vector FROM vec_code`)
 	if err != nil {
 		return nil, err
 	}
@@ -81,8 +82,8 @@ func (s *Store) GetAllChunkVectors() (map[int64][]float32, error) {
 	return results, nil
 }
 
-func (s *Store) GetChunk(id int64) (CodeChunk, error) {
-	row := s.db.QueryRow(`SELECT file_path, start_line, end_line, text FROM chunks WHERE id = ?`, id)
+func (s *Store) GetChunk(ctx context.Context, id int64) (CodeChunk, error) {
+	row := s.db.QueryRowContext(ctx, `SELECT file_path, start_line, end_line, text FROM chunks WHERE id = ?`, id)
 	var c CodeChunk
 	err := row.Scan(&c.FilePath, &c.StartLine, &c.EndLine, &c.Text)
 	return c, err

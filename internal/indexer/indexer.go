@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
@@ -26,10 +27,14 @@ type Indexer struct {
 	jobs chan string
 	quit chan struct{}
 	wg   sync.WaitGroup
+
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 
 func NewIndexer(s *store.Store, root string, embedder embeddings.Embedder) *Indexer {
 	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	ctx, cancel := context.WithCancel(context.Background())
 	ix := &Indexer{
 		store:    s,
 		rootPath: root,
@@ -37,6 +42,8 @@ func NewIndexer(s *store.Store, root string, embedder embeddings.Embedder) *Inde
 		logger:   logger,
 		jobs:     make(chan string, 1000),
 		quit:     make(chan struct{}),
+		ctx:      ctx,
+		cancel:   cancel,
 	}
 	ix.StartWorkers(4)
 	return ix
@@ -54,26 +61,36 @@ func (i *Indexer) worker() {
 	for {
 		select {
 		case path := <-i.jobs:
-			if err := i.indexFile(path); err != nil {
-				i.logger.Error("Failed to index file", "path", path, "error", err)
+			if err := i.indexFile(i.ctx, path); err != nil {
+				if err != context.Canceled {
+					i.logger.Error("Failed to index file", "path", path, "error", err)
+				}
 			}
 		case <-i.quit:
+			return
+		case <-i.ctx.Done():
 			return
 		}
 	}
 }
 
 func (i *Indexer) Close() {
+	i.cancel()
 	close(i.quit)
 	i.wg.Wait()
 }
 
 // InitIndex walks and enqueues all files. Returns number of files ENQUEUED
-func (i *Indexer) InitIndex(force bool) (int, int64, error) {
+func (i *Indexer) InitIndex(ctx context.Context, force bool) (int, int64, error) {
 	start := time.Now()
 	count := 0
 
 	err := filepath.WalkDir(i.rootPath, func(path string, d os.DirEntry, err error) error {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
 		if err != nil {
 			i.logger.Error("Walk error", "path", path, "error", err)
 			return nil
@@ -97,8 +114,8 @@ func (i *Indexer) InitIndex(force bool) (int, int64, error) {
 }
 
 // RefreshIndex checks for changes.
-func (i *Indexer) RefreshIndex() (int, int, int, error) {
-	knownFiles, err := i.store.ListFiles()
+func (i *Indexer) RefreshIndex(ctx context.Context) (int, int, int, error) {
+	knownFiles, err := i.store.ListFiles(ctx)
 	if err != nil {
 		return 0, 0, 0, err
 	}
@@ -111,6 +128,11 @@ func (i *Indexer) RefreshIndex() (int, int, int, error) {
 	added := 0
 
 	err = filepath.WalkDir(i.rootPath, func(path string, d os.DirEntry, err error) error {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
 		if err != nil {
 			return nil
 		}
@@ -140,7 +162,7 @@ func (i *Indexer) RefreshIndex() (int, int, int, error) {
 	deleted := 0
 	for path := range knownMap {
 		if !visited[path] {
-			if err := i.store.DeleteFile(path); err != nil {
+			if err := i.store.DeleteFile(ctx, path); err != nil {
 				i.logger.Error("Failed to delete file", "path", path, "error", err)
 			}
 			deleted++
@@ -150,7 +172,7 @@ func (i *Indexer) RefreshIndex() (int, int, int, error) {
 	return added, 0, deleted, err
 }
 
-func (i *Indexer) UpdateFile(absPath string) error {
+func (i *Indexer) UpdateFile(ctx context.Context, absPath string) error {
 	select {
 	case i.jobs <- absPath:
 	default:
@@ -159,15 +181,15 @@ func (i *Indexer) UpdateFile(absPath string) error {
 	return nil
 }
 
-func (i *Indexer) RemoveFile(absPath string) error {
+func (i *Indexer) RemoveFile(ctx context.Context, absPath string) error {
 	relPath, err := fs.RelPath(i.rootPath, absPath)
 	if err != nil {
 		return err
 	}
-	return i.store.DeleteFile(relPath)
+	return i.store.DeleteFile(ctx, relPath)
 }
 
-func (i *Indexer) indexFile(absPath string) error {
+func (i *Indexer) indexFile(ctx context.Context, absPath string) error {
 	hash, size, err := getFileHash(absPath)
 	if err != nil {
 		return err
@@ -175,7 +197,7 @@ func (i *Indexer) indexFile(absPath string) error {
 
 	relPath, _ := fs.RelPath(i.rootPath, absPath)
 
-	existing, found, err := i.store.GetFile(relPath)
+	existing, found, err := i.store.GetFile(ctx, relPath)
 	if err != nil {
 		return err
 	}
@@ -218,23 +240,23 @@ func (i *Indexer) indexFile(absPath string) error {
 		LOC:      len(strings.Split(string(content), "\n")),
 	}
 
-	if err := i.store.UpsertFile(meta); err != nil {
+	if err := i.store.UpsertFile(ctx, meta); err != nil {
 		return err
 	}
 
 	// ReplaceChunks also stores vectors now
-	if err := i.store.ReplaceChunks(relPath, chunks); err != nil {
+	if err := i.store.ReplaceChunks(ctx, relPath, chunks); err != nil {
 		return err
 	}
 
-	if err := i.indexSymbols(relPath, content); err != nil {
+	if err := i.indexSymbols(ctx, relPath, content); err != nil {
 		i.logger.Warn("Symbol indexing failed", "path", relPath, "error", err)
 	}
 
 	return nil
 }
 
-func (i *Indexer) indexSymbols(relPath string, content []byte) error {
+func (i *Indexer) indexSymbols(ctx context.Context, relPath string, content []byte) error {
 	var p parser.LanguageParser
 
 	ext := filepath.Ext(relPath)
@@ -264,13 +286,13 @@ func (i *Indexer) indexSymbols(relPath string, content []byte) error {
 		return err
 	}
 
-	if err := i.store.DeleteSymbols(relPath); err != nil {
+	if err := i.store.DeleteSymbols(ctx, relPath); err != nil {
 		return err
 	}
 
 	symbolMap := make(map[string]int64)
 	for _, sym := range res.Symbols {
-		id, err := i.store.InsertSymbol(sym)
+		id, err := i.store.InsertSymbol(ctx, sym)
 		if err != nil {
 			return err
 		}
@@ -285,14 +307,14 @@ func (i *Indexer) indexSymbols(relPath string, content []byte) error {
 
 		targetID, targetExists := symbolMap[ref.TargetSymbolName]
 		if !targetExists {
-			targetSymbols, err := i.store.FindSymbolByName(ref.TargetSymbolName)
+			targetSymbols, err := i.store.FindSymbolByName(ctx, ref.TargetSymbolName)
 			if err != nil || len(targetSymbols) == 0 {
 				continue
 			}
 			targetID = targetSymbols[0].ID
 		}
 
-		err := i.store.InsertReference(store.Reference{
+		err := i.store.InsertReference(ctx, store.Reference{
 			SourceSymbolID: sourceID,
 			TargetSymbolID: targetID,
 			FilePath:       ref.FilePath,

@@ -115,7 +115,7 @@ func (h *Handler) HandleImportCoverageReport(ctx context.Context, req *mcp.CallT
 
 	count := 0
 	for _, cov := range coverageData {
-		if err := p.Store.UpsertCoverage(*cov); err != nil {
+		if err := p.Store.UpsertCoverage(ctx, *cov); err != nil {
 			return nil, err
 		}
 		count++
@@ -144,7 +144,7 @@ func (h *Handler) HandleGetTestCoverage(ctx context.Context, req *mcp.CallToolRe
 	}
 
 	if args.FilePath != "" {
-		cov, err := p.Store.GetCoverage(args.FilePath)
+		cov, err := p.Store.GetCoverage(ctx, args.FilePath)
 		if err != nil {
 			return nil, err
 		}
@@ -161,7 +161,7 @@ func (h *Handler) HandleGetTestCoverage(ctx context.Context, req *mcp.CallToolRe
 		threshold = 100.0
 	}
 
-	files, err := p.Store.ListLowCoverageFiles(threshold)
+	files, err := p.Store.ListLowCoverageFiles(ctx, threshold)
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +185,7 @@ func (h *Handler) HandleFindUntestedFunctions(ctx context.Context, req *mcp.Call
 	}
 
 	// Get all files with coverage
-	files, err := p.Store.ListLowCoverageFiles(100.1)
+	files, err := p.Store.ListLowCoverageFiles(ctx, 100.1)
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +201,7 @@ func (h *Handler) HandleFindUntestedFunctions(ctx context.Context, req *mcp.Call
 
 	for _, f := range files {
 		// Get symbols for file
-		symbols, err := p.Store.GetSymbolsByFile(f.FilePath)
+		symbols, err := p.Store.GetSymbolsByFile(ctx, f.FilePath)
 		if err != nil {
 			continue
 		}
@@ -242,7 +242,7 @@ func (h *Handler) HandleMapTestsToSource(ctx context.Context, req *mcp.CallToolR
 		return nil, err
 	}
 
-	files, err := p.Store.ListFiles()
+	files, err := p.Store.ListFiles(ctx)
 	if err != nil {
 		return nil, err
 	}

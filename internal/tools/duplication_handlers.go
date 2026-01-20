@@ -55,7 +55,7 @@ func (h *Handler) HandleFindSimilarCode(ctx context.Context, req *mcp.CallToolRe
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	similar, err := builder.FindSimilarCode(args.FilePath, args.MinSimilarity)
+	similar, err := builder.FindSimilarCode(ctx, args.FilePath, args.MinSimilarity)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +137,7 @@ func (h *Handler) HandleGetCloneGroups(ctx context.Context, req *mcp.CallToolReq
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	groups, err := builder.GetCloneGroups(args.MinCloneSize, args.MinSimilarity)
+	groups, err := builder.GetCloneGroups(ctx, args.MinCloneSize, args.MinSimilarity)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +226,7 @@ func (h *Handler) HandleSuggestRefactoring(ctx context.Context, req *mcp.CallToo
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	opportunities, err := builder.SuggestRefactoring(args.MinCloneSize, args.MinSimilarity)
+	opportunities, err := builder.SuggestRefactoring(ctx, args.MinCloneSize, args.MinSimilarity)
 	if err != nil {
 		return nil, err
 	}

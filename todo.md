@@ -41,7 +41,7 @@ Tài liệu này tập trung vào **enhance & refactor** cho codebase hiện t�
     - Lấy `project` từ `project_id` (hiện có nhưng có thể mở rộng cho multi-project better UX).
     - Validate input (bắt buộc/optional fields) và trả error message chuẩn.
   - Đảm bảo tất cả `Handle*` dùng chung pattern (context, logging, error).
-- [ ] **Context & cancellation**
+- [x] **Context & cancellation**
   - Thread `context.Context` từ MCP server xuống các tầng `indexer`, `store`, `optimization` để có thể cancel long-running operations.
 - [x] **Grouping & discoverability**
   - Gom các tool definition theo domain (search, graph, dependency, security, memory, execution, context optimization, LSP) trong các file riêng thay vì một khối lớn khó nhìn.

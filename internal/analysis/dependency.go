@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 )
@@ -42,8 +43,8 @@ type DependencyImpact struct {
 	CriticalPaths []string `json:"critical_paths"`
 }
 
-func (gb *GraphBuilder) GetImportGraph(projectRoot string) (*DependencyGraph, error) {
-	files, err := gb.store.ListFiles()
+func (gb *GraphBuilder) GetImportGraph(ctx context.Context, projectRoot string) (*DependencyGraph, error) {
+	files, err := gb.store.ListFiles(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +65,7 @@ func (gb *GraphBuilder) GetImportGraph(projectRoot string) (*DependencyGraph, er
 			ImportedBy: []string{},
 		}
 
-		imports, err := gb.extractImports(file.Path)
+		imports, err := gb.extractImports(ctx, file.Path)
 		if err == nil {
 			node.Imports = imports
 			for _, imp := range imports {
@@ -88,8 +89,8 @@ func (gb *GraphBuilder) GetImportGraph(projectRoot string) (*DependencyGraph, er
 	return graph, nil
 }
 
-func (gb *GraphBuilder) extractImports(filePath string) ([]string, error) {
-	refs, err := gb.store.GetAllReferencesToSymbol("")
+func (gb *GraphBuilder) extractImports(ctx context.Context, filePath string) ([]string, error) {
+	refs, err := gb.store.GetAllReferencesToSymbol(ctx, "")
 	if err != nil {
 		return nil, err
 	}
@@ -113,8 +114,8 @@ func (gb *GraphBuilder) extractImports(filePath string) ([]string, error) {
 	return result, nil
 }
 
-func (gb *GraphBuilder) DetectCircularDependencies(projectRoot string) ([]CircularDependency, error) {
-	graph, err := gb.GetImportGraph(projectRoot)
+func (gb *GraphBuilder) DetectCircularDependencies(ctx context.Context, projectRoot string) ([]CircularDependency, error) {
+	graph, err := gb.GetImportGraph(ctx, projectRoot)
 	if err != nil {
 		return nil, err
 	}
@@ -171,13 +172,13 @@ func (gb *GraphBuilder) DetectCircularDependencies(projectRoot string) ([]Circul
 	return cycles, nil
 }
 
-func (gb *GraphBuilder) AnalyzeUnusedImports(filePath string) ([]UnusedImport, error) {
-	imports, err := gb.extractImports(filePath)
+func (gb *GraphBuilder) AnalyzeUnusedImports(ctx context.Context, filePath string) ([]UnusedImport, error) {
+	imports, err := gb.extractImports(ctx, filePath)
 	if err != nil {
 		return nil, err
 	}
 
-	symbols, err := gb.store.GetSymbolsByFile(filePath)
+	symbols, err := gb.store.GetSymbolsByFile(ctx, filePath)
 	if err != nil {
 		return nil, err
 	}
@@ -185,13 +186,13 @@ func (gb *GraphBuilder) AnalyzeUnusedImports(filePath string) ([]UnusedImport, e
 	usedImports := make(map[string]bool)
 
 	for _, sym := range symbols {
-		refs, err := gb.store.GetReferencesFrom(sym.ID)
+		refs, err := gb.store.GetReferencesFrom(ctx, sym.ID)
 		if err != nil {
 			continue
 		}
 
 		for _, ref := range refs {
-			targetSym, err := gb.store.GetSymbolByID(ref.TargetSymbolID)
+			targetSym, err := gb.store.GetSymbolByID(ctx, ref.TargetSymbolID)
 			if err != nil {
 				continue
 			}
@@ -213,8 +214,8 @@ func (gb *GraphBuilder) AnalyzeUnusedImports(filePath string) ([]UnusedImport, e
 	return unused, nil
 }
 
-func (gb *GraphBuilder) GetDependencyImpact(packagePath string) (*DependencyImpact, error) {
-	graph, err := gb.GetImportGraph("")
+func (gb *GraphBuilder) GetDependencyImpact(ctx context.Context, packagePath string) (*DependencyImpact, error) {
+	graph, err := gb.GetImportGraph(ctx, "")
 	if err != nil {
 		return nil, err
 	}
@@ -263,8 +264,8 @@ func (gb *GraphBuilder) GetDependencyImpact(packagePath string) (*DependencyImpa
 	return impact, nil
 }
 
-func (gb *GraphBuilder) GetPackageDependencies(packagePath string) ([]string, error) {
-	files, err := gb.store.ListFiles()
+func (gb *GraphBuilder) GetPackageDependencies(ctx context.Context, packagePath string) ([]string, error) {
+	files, err := gb.store.ListFiles(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +277,7 @@ func (gb *GraphBuilder) GetPackageDependencies(packagePath string) ([]string, er
 			continue
 		}
 
-		imports, err := gb.extractImports(file.Path)
+		imports, err := gb.extractImports(ctx, file.Path)
 		if err != nil {
 			continue
 		}

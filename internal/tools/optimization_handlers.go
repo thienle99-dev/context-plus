@@ -72,7 +72,7 @@ func (h *Handler) HandleOptimizeContextForQuery(ctx context.Context, req *mcp.Ca
 	}
 
 	optimizer := optimization.NewContextOptimizer(p.Store)
-	result, err := optimizer.OptimizeForQuery(args.Query, args.FilePaths, args.MaxTokens, args.OptimizationLevel)
+	result, err := optimizer.OptimizeForQuery(ctx, args.Query, args.FilePaths, args.MaxTokens, args.OptimizationLevel)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +127,7 @@ func (h *Handler) HandleSummarizeCodebase(ctx context.Context, req *mcp.CallTool
 	}
 
 	summarizer := optimization.NewSummarizer(p.Store)
-	summary, err := summarizer.SummarizeCodebase(args.Directory)
+	summary, err := summarizer.SummarizeCodebase(ctx, args.Directory)
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +191,7 @@ func (h *Handler) HandleGetRelevantContext(ctx context.Context, req *mcp.CallToo
 	}
 
 	optimizer := optimization.NewContextOptimizer(p.Store)
-	result, err := optimizer.GetRelevantContext(args.Query, args.MaxTokens)
+	result, err := optimizer.GetRelevantContext(ctx, args.Query, args.MaxTokens)
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +255,7 @@ func (h *Handler) HandleCompressCode(ctx context.Context, req *mcp.CallToolReque
 		return nil, err
 	}
 
-	chunks, err := p.Store.SearchChunks(args.FilePath, 1000)
+	chunks, err := p.Store.SearchChunks(ctx, args.FilePath, 1000)
 	if err != nil {
 		return nil, err
 	}
@@ -319,7 +319,7 @@ func (h *Handler) HandleEstimateTokenCost(ctx context.Context, req *mcp.CallTool
 	}
 
 	if len(args.FilePaths) == 0 {
-		files, err := p.Store.ListFiles()
+		files, err := p.Store.ListFiles(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -334,7 +334,7 @@ func (h *Handler) HandleEstimateTokenCost(ctx context.Context, req *mcp.CallTool
 	totalCost := 0.0
 
 	for _, path := range args.FilePaths {
-		chunks, err := p.Store.SearchChunks(path, 1000)
+		chunks, err := p.Store.SearchChunks(ctx, path, 1000)
 		if err != nil {
 			continue
 		}

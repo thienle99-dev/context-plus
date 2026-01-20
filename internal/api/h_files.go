@@ -20,7 +20,7 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	files, err := project.Store.ListFiles()
+	files, err := project.Store.ListFiles(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error(), getReqID(r))
 		return
@@ -54,7 +54,7 @@ func (s *Server) handleSymbols(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	symbols, err := project.Store.GetSymbolsByFile(filePath)
+	symbols, err := project.Store.GetSymbolsByFile(r.Context(), filePath)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error(), getReqID(r))
 		return

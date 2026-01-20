@@ -41,7 +41,7 @@ func (h *Handler) HandleGetSymbolReferences(ctx context.Context, req *mcp.CallTo
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	result, err := builder.GetSymbolReferences(args.SymbolName, args.FilePath)
+	result, err := builder.GetSymbolReferences(ctx, args.SymbolName, args.FilePath)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +125,7 @@ func (h *Handler) HandleGetSymbolDefinition(ctx context.Context, req *mcp.CallTo
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	symbol, err := builder.GetSymbolDefinition(args.SymbolName, args.ContextFilePath)
+	symbol, err := builder.GetSymbolDefinition(ctx, args.SymbolName, args.ContextFilePath)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +190,7 @@ func (h *Handler) HandleGetTypeHierarchy(ctx context.Context, req *mcp.CallToolR
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	result, err := builder.GetTypeHierarchy(args.TypeName)
+	result, err := builder.GetTypeHierarchy(ctx, args.TypeName)
 	if err != nil {
 		return nil, err
 	}
@@ -266,7 +266,7 @@ func (h *Handler) HandleFindImplementations(ctx context.Context, req *mcp.CallTo
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	implementations, err := builder.FindImplementations(args.InterfaceName)
+	implementations, err := builder.FindImplementations(ctx, args.InterfaceName)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,7 @@
 package history
 
 import (
+	"context"
 	"time"
 
 	"github.com/context-plus/server/internal/store"
@@ -24,8 +25,8 @@ type ChangeEntry struct {
 }
 
 // RecordChange logs a file change
-func (h *HistoryTracker) RecordChange(filePath, diff, author, action string) error {
-	_, err := h.store.InsertHistory(store.HistoryEntry{
+func (h *HistoryTracker) RecordChange(ctx context.Context, filePath, diff, author, action string) error {
+	_, err := h.store.InsertHistory(ctx, store.HistoryEntry{
 		FilePath:  filePath,
 		Timestamp: time.Now().Unix(),
 		Diff:      diff,
@@ -36,8 +37,8 @@ func (h *HistoryTracker) RecordChange(filePath, diff, author, action string) err
 }
 
 // GetFileHistory retrieves change history for a specific file
-func (h *HistoryTracker) GetFileHistory(filePath string, limit int) ([]ChangeEntry, error) {
-	entries, err := h.store.GetFileHistory(filePath, limit)
+func (h *HistoryTracker) GetFileHistory(ctx context.Context, filePath string, limit int) ([]ChangeEntry, error) {
+	entries, err := h.store.GetFileHistory(ctx, filePath, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -57,8 +58,8 @@ func (h *HistoryTracker) GetFileHistory(filePath string, limit int) ([]ChangeEnt
 }
 
 // GetChangeLog retrieves recent changes across the project
-func (h *HistoryTracker) GetChangeLog(limit int) ([]ChangeEntry, error) {
-	entries, err := h.store.GetRecentHistory(limit)
+func (h *HistoryTracker) GetChangeLog(ctx context.Context, limit int) ([]ChangeEntry, error) {
+	entries, err := h.store.GetRecentHistory(ctx, limit)
 	if err != nil {
 		return nil, err
 	}

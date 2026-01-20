@@ -22,7 +22,7 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	files, err := project.Store.ListFiles()
+	files, err := project.Store.ListFiles(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error(), getReqID(r))
 		return
@@ -82,7 +82,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		scoredChunks, err := project.Store.SearchCodeEmbeddings(qVec, 20)
+		scoredChunks, err := project.Store.SearchCodeEmbeddings(r.Context(), qVec, 20)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, fmt.Sprintf("Search failed: %v", err), getReqID(r))
 			return
@@ -100,7 +100,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		// Text search
-		files, err := project.Store.ListFiles()
+		files, err := project.Store.ListFiles(r.Context())
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error(), getReqID(r))
 			return
@@ -118,7 +118,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 			}
 
 			// Search in symbols
-			symbols, _ := project.Store.GetSymbolsByFile(file.Path)
+			symbols, _ := project.Store.GetSymbolsByFile(r.Context(), file.Path)
 			for _, sym := range symbols {
 				if strings.Contains(strings.ToLower(sym.Name), strings.ToLower(query)) || strings.Contains(strings.ToLower(sym.Signature), strings.ToLower(query)) {
 					results = append(results, map[string]interface{}{
@@ -155,7 +155,7 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 	}
 
 	builder := analysis.NewGraphBuilder(project.Store)
-	graph, err := builder.GetImportGraph("")
+	graph, err := builder.GetImportGraph(r.Context(), "")
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error(), getReqID(r))
 		return
@@ -241,7 +241,7 @@ func (s *Server) handleTodos(w http.ResponseWriter, r *http.Request) {
 
 	// Helper to search and append
 	searchAndAppend := func(term string, typeStr string) {
-		chunks, err := project.Store.SearchChunks(term, 1000)
+		chunks, err := project.Store.SearchChunks(r.Context(), term, 1000)
 		if err != nil {
 			logger.Error("Search chunks failed", map[string]interface{}{"error": err.Error()})
 			return

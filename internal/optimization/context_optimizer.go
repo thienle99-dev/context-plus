@@ -1,6 +1,7 @@
 package optimization
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/context-plus/server/internal/store"
@@ -34,14 +35,13 @@ type OptimizedContext struct {
 	OptimizationLevel string   `json:"optimization_level"`
 }
 
-func (co *ContextOptimizer) OptimizeForQuery(query string, filePaths []string, maxTokens int, level string) (*OptimizedContext, error) {
+func (co *ContextOptimizer) OptimizeForQuery(ctx context.Context, query string, filePaths []string, maxTokens int, level string) (*OptimizedContext, error) {
 	if level != "" {
 		co.compressor = NewCompressor(level)
 	}
 
-	
 	if len(filePaths) == 0 {
-		files, err := co.store.ListFiles()
+		files, err := co.store.ListFiles(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -50,7 +50,7 @@ func (co *ContextOptimizer) OptimizeForQuery(query string, filePaths []string, m
 		}
 	}
 
-	scores := co.scorer.ScoreFiles(query, filePaths)
+	scores := co.scorer.ScoreFiles(ctx, query, filePaths)
 
 	var contextParts []string
 	totalTokens := 0
@@ -63,7 +63,7 @@ func (co *ContextOptimizer) OptimizeForQuery(query string, filePaths []string, m
 			continue
 		}
 
-		content, err := co.getFileContent(score.FilePath)
+		content, err := co.getFileContent(ctx, score.FilePath)
 		if err != nil {
 			excluded = append(excluded, score.FilePath)
 			continue
@@ -83,7 +83,7 @@ func (co *ContextOptimizer) OptimizeForQuery(query string, filePaths []string, m
 		included = append(included, score.FilePath)
 	}
 
-	originalTokens := co.estimateOriginalTokens(included)
+	originalTokens := co.estimateOriginalTokens(ctx, included)
 	savingsPercent := 0.0
 	if originalTokens > 0 {
 		savingsPercent = (float64(originalTokens-totalTokens) / float64(originalTokens)) * 100.0
@@ -100,17 +100,17 @@ func (co *ContextOptimizer) OptimizeForQuery(query string, filePaths []string, m
 	}, nil
 }
 
-func (co *ContextOptimizer) GetRelevantContext(query string, maxTokens int) (*OptimizedContext, error) {
-	topFiles, err := co.scorer.GetTopFiles(query, 50)
+func (co *ContextOptimizer) GetRelevantContext(ctx context.Context, query string, maxTokens int) (*OptimizedContext, error) {
+	topFiles, err := co.scorer.GetTopFiles(ctx, query, 50)
 	if err != nil {
 		return nil, err
 	}
 
-	return co.OptimizeForQuery(query, topFiles, maxTokens, "moderate")
+	return co.OptimizeForQuery(ctx, query, topFiles, maxTokens, "moderate")
 }
 
-func (co *ContextOptimizer) getFileContent(filePath string) (string, error) {
-	chunks, err := co.store.SearchChunks(filePath, 1000)
+func (co *ContextOptimizer) getFileContent(ctx context.Context, filePath string) (string, error) {
+	chunks, err := co.store.SearchChunks(ctx, filePath, 1000)
 	if err != nil {
 		return "", err
 	}
@@ -123,10 +123,10 @@ func (co *ContextOptimizer) getFileContent(filePath string) (string, error) {
 	return content, nil
 }
 
-func (co *ContextOptimizer) estimateOriginalTokens(filePaths []string) int {
+func (co *ContextOptimizer) estimateOriginalTokens(ctx context.Context, filePaths []string) int {
 	total := 0
 	for _, path := range filePaths {
-		content, err := co.getFileContent(path)
+		content, err := co.getFileContent(ctx, path)
 		if err != nil {
 			continue
 		}

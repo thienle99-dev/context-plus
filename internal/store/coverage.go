@@ -1,8 +1,11 @@
 package store
 
-import "database/sql"
+import (
+	"context"
+	"database/sql"
+)
 
-func (s *Store) UpsertCoverage(c FileCoverage) error {
+func (s *Store) UpsertCoverage(ctx context.Context, c FileCoverage) error {
 	query := `
 		INSERT INTO file_coverage (file_path, percent, uncovered_ranges, updated_at)
 		VALUES (?, ?, ?, ?)
@@ -11,13 +14,13 @@ func (s *Store) UpsertCoverage(c FileCoverage) error {
 			uncovered_ranges = excluded.uncovered_ranges,
 			updated_at = excluded.updated_at
 	`
-	_, err := s.db.Exec(query, c.FilePath, c.Percent, c.UncoveredRanges, c.UpdatedAt)
+	_, err := s.db.ExecContext(ctx, query, c.FilePath, c.Percent, c.UncoveredRanges, c.UpdatedAt)
 	return err
 }
 
-func (s *Store) GetCoverage(filePath string) (*FileCoverage, error) {
+func (s *Store) GetCoverage(ctx context.Context, filePath string) (*FileCoverage, error) {
 	query := `SELECT file_path, percent, uncovered_ranges, updated_at FROM file_coverage WHERE file_path = ?`
-	row := s.db.QueryRow(query, filePath)
+	row := s.db.QueryRowContext(ctx, query, filePath)
 
 	var c FileCoverage
 	if err := row.Scan(&c.FilePath, &c.Percent, &c.UncoveredRanges, &c.UpdatedAt); err != nil {
@@ -29,9 +32,9 @@ func (s *Store) GetCoverage(filePath string) (*FileCoverage, error) {
 	return &c, nil
 }
 
-func (s *Store) ListLowCoverageFiles(threshold float64) ([]FileCoverage, error) {
+func (s *Store) ListLowCoverageFiles(ctx context.Context, threshold float64) ([]FileCoverage, error) {
 	query := `SELECT file_path, percent, uncovered_ranges, updated_at FROM file_coverage WHERE percent < ? ORDER BY percent ASC`
-	rows, err := s.db.Query(query, threshold)
+	rows, err := s.db.QueryContext(ctx, query, threshold)
 	if err != nil {
 		return nil, err
 	}

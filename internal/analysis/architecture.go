@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 )
@@ -16,8 +17,8 @@ type DirectoryInfo struct {
 	Languages   map[string]int
 }
 
-func (g *GraphBuilder) GetArchitectureMap(rootPath string) (*ArchitectureMap, error) {
-	files, err := g.store.ListFiles()
+func (g *GraphBuilder) GetArchitectureMap(ctx context.Context, rootPath string) (*ArchitectureMap, error) {
+	files, err := g.store.ListFiles(ctx)
 	if err != nil {
 		return nil, err
 	}

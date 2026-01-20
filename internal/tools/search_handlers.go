@@ -74,12 +74,12 @@ func (h *Handler) HandleSearchCode(ctx context.Context, req *mcp.CallToolRequest
 			return nil, fmt.Errorf("embedding failed: %v", err)
 		}
 
-		results, err = p.Store.SearchCodeEmbeddings(queryVec, args.Limit)
+		results, err = p.Store.SearchCodeEmbeddings(ctx, queryVec, args.Limit)
 		if err != nil {
 			return nil, err
 		}
 	} else {
-		results, err = p.Store.SearchChunks(args.Query, args.Limit)
+		results, err = p.Store.SearchChunks(ctx, args.Query, args.Limit)
 		if err != nil {
 			return nil, err
 		}

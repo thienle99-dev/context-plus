@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"context"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -162,8 +163,8 @@ func calculateCyclomaticComplexity(fn *ast.FuncDecl) int {
 }
 
 // GetProjectMetrics aggregates metrics for the entire project
-func (m *MetricsCalculator) GetProjectMetrics() (map[string]interface{}, error) {
-	files, err := m.store.ListFiles()
+func (m *MetricsCalculator) GetProjectMetrics(ctx context.Context) (map[string]interface{}, error) {
+	files, err := m.store.ListFiles(ctx)
 	if err != nil {
 		return nil, err
 	}

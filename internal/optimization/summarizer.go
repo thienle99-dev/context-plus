@@ -1,6 +1,8 @@
 package optimization
 
 import (
+	"context"
+	"strconv"
 	"strings"
 
 	"github.com/context-plus/server/internal/store"
@@ -38,8 +40,8 @@ type CodebaseSummary struct {
 	Structure  string                 `json:"structure"`
 }
 
-func (s *Summarizer) SummarizeFile(filePath string) (*CodeSummary, error) {
-	symbols, err := s.store.GetSymbolsByFile(filePath)
+func (s *Summarizer) SummarizeFile(ctx context.Context, filePath string) (*CodeSummary, error) {
+	symbols, err := s.store.GetSymbolsByFile(ctx, filePath)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +56,7 @@ func (s *Summarizer) SummarizeFile(filePath string) (*CodeSummary, error) {
 		})
 	}
 
-	imports := s.extractImports(filePath)
+	imports := s.extractImports(ctx, filePath)
 
 	lineCount := 0
 	if len(symbols) > 0 {
@@ -77,8 +79,8 @@ func (s *Summarizer) SummarizeFile(filePath string) (*CodeSummary, error) {
 	}, nil
 }
 
-func (s *Summarizer) SummarizeCodebase(rootPath string) (*CodebaseSummary, error) {
-	files, err := s.store.ListFiles()
+func (s *Summarizer) SummarizeCodebase(ctx context.Context, rootPath string) (*CodebaseSummary, error) {
+	files, err := s.store.ListFiles(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +94,7 @@ func (s *Summarizer) SummarizeCodebase(rootPath string) (*CodebaseSummary, error
 			continue
 		}
 
-		summary, err := s.SummarizeFile(file.Path)
+		summary, err := s.SummarizeFile(ctx, file.Path)
 		if err != nil {
 			continue
 		}
@@ -113,8 +115,8 @@ func (s *Summarizer) SummarizeCodebase(rootPath string) (*CodebaseSummary, error
 	}, nil
 }
 
-func (s *Summarizer) GenerateSignatureOnly(filePath string) (string, error) {
-	symbols, err := s.store.GetSymbolsByFile(filePath)
+func (s *Summarizer) GenerateSignatureOnly(ctx context.Context, filePath string) (string, error) {
+	symbols, err := s.store.GetSymbolsByFile(ctx, filePath)
 	if err != nil {
 		return "", err
 	}
@@ -131,8 +133,8 @@ func (s *Summarizer) GenerateSignatureOnly(filePath string) (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
-func (s *Summarizer) extractImports(filePath string) []string {
-	refs, err := s.store.GetAllReferencesToSymbol("")
+func (s *Summarizer) extractImports(ctx context.Context, filePath string) []string {
+	refs, err := s.store.GetAllReferencesToSymbol(ctx, "")
 	if err != nil {
 		return []string{}
 	}
@@ -218,5 +220,5 @@ func formatCount(count int, noun string) string {
 }
 
 func formatInt(n int) string {
-	return strings.TrimSpace(strings.ReplaceAll(string(rune(n)), " ", ""))
+	return strconv.Itoa(n)
 }

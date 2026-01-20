@@ -1,6 +1,7 @@
 package optimization
 
 import (
+	"context"
 	"sort"
 	"strings"
 
@@ -23,13 +24,20 @@ type RelevanceScore struct {
 	Proximity      int      `json:"proximity"`
 }
 
-func (rs *RelevanceScorer) ScoreFiles(query string, filePaths []string) []RelevanceScore {
+func (rs *RelevanceScorer) ScoreFiles(ctx context.Context, query string, filePaths []string) []RelevanceScore {
 	queryTerms := extractTerms(query)
 
 	var scores []RelevanceScore
 
 	for _, filePath := range filePaths {
-		score := rs.calculateRelevance(filePath, queryTerms)
+		// Check for cancellation
+		select {
+		case <-ctx.Done():
+			return scores
+		default:
+		}
+
+		score := rs.calculateRelevance(ctx, filePath, queryTerms)
 		scores = append(scores, score)
 	}
 
@@ -40,8 +48,8 @@ func (rs *RelevanceScorer) ScoreFiles(query string, filePaths []string) []Releva
 	return scores
 }
 
-func (rs *RelevanceScorer) GetTopFiles(query string, maxFiles int) ([]string, error) {
-	files, err := rs.store.ListFiles()
+func (rs *RelevanceScorer) GetTopFiles(ctx context.Context, query string, maxFiles int) ([]string, error) {
+	files, err := rs.store.ListFiles(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +59,7 @@ func (rs *RelevanceScorer) GetTopFiles(query string, maxFiles int) ([]string, er
 		filePaths = append(filePaths, file.Path)
 	}
 
-	scores := rs.ScoreFiles(query, filePaths)
+	scores := rs.ScoreFiles(ctx, query, filePaths)
 
 	if maxFiles > len(scores) {
 		maxFiles = len(scores)
@@ -65,20 +73,20 @@ func (rs *RelevanceScorer) GetTopFiles(query string, maxFiles int) ([]string, er
 	return result, nil
 }
 
-func (rs *RelevanceScorer) calculateRelevance(filePath string, queryTerms []string) RelevanceScore {
+func (rs *RelevanceScorer) calculateRelevance(ctx context.Context, filePath string, queryTerms []string) RelevanceScore {
 	score := 0.0
 	var matchedTerms []string
 
-	keywordScore := rs.calculateKeywordMatch(filePath, queryTerms, &matchedTerms)
+	keywordScore := rs.calculateKeywordMatch(ctx, filePath, queryTerms, &matchedTerms)
 	score += keywordScore * 0.3
 
-	referenceScore, refCount := rs.calculateReferenceScore(filePath, queryTerms)
+	referenceScore, refCount := rs.calculateReferenceScore(ctx, filePath, queryTerms)
 	score += referenceScore * 0.25
 
 	pathScore := rs.calculatePathSimilarity(filePath, queryTerms)
 	score += pathScore * 0.2
 
-	symbolScore := rs.calculateSymbolMatch(filePath, queryTerms)
+	symbolScore := rs.calculateSymbolMatch(ctx, filePath, queryTerms)
 	score += symbolScore * 0.25
 
 	return RelevanceScore{
@@ -90,8 +98,8 @@ func (rs *RelevanceScorer) calculateRelevance(filePath string, queryTerms []stri
 	}
 }
 
-func (rs *RelevanceScorer) calculateKeywordMatch(filePath string, queryTerms []string, matchedTerms *[]string) float64 {
-	symbols, err := rs.store.GetSymbolsByFile(filePath)
+func (rs *RelevanceScorer) calculateKeywordMatch(ctx context.Context, filePath string, queryTerms []string, matchedTerms *[]string) float64 {
+	symbols, err := rs.store.GetSymbolsByFile(ctx, filePath)
 	if err != nil {
 		return 0.0
 	}
@@ -124,15 +132,15 @@ func (rs *RelevanceScorer) calculateKeywordMatch(filePath string, queryTerms []s
 	return float64(matches) / float64(totalTerms)
 }
 
-func (rs *RelevanceScorer) calculateReferenceScore(filePath string, queryTerms []string) (float64, int) {
-	symbols, err := rs.store.GetSymbolsByFile(filePath)
+func (rs *RelevanceScorer) calculateReferenceScore(ctx context.Context, filePath string, queryTerms []string) (float64, int) {
+	symbols, err := rs.store.GetSymbolsByFile(ctx, filePath)
 	if err != nil {
 		return 0.0, 0
 	}
 
 	totalRefs := 0
 	for _, sym := range symbols {
-		refs, err := rs.store.GetReferencesTo(sym.ID)
+		refs, err := rs.store.GetReferencesTo(ctx, sym.ID)
 		if err == nil {
 			totalRefs += len(refs)
 		}
@@ -163,8 +171,8 @@ func (rs *RelevanceScorer) calculatePathSimilarity(filePath string, queryTerms [
 	return float64(matches) / float64(len(queryTerms))
 }
 
-func (rs *RelevanceScorer) calculateSymbolMatch(filePath string, queryTerms []string) float64 {
-	symbols, err := rs.store.GetSymbolsByFile(filePath)
+func (rs *RelevanceScorer) calculateSymbolMatch(ctx context.Context, filePath string, queryTerms []string) float64 {
+	symbols, err := rs.store.GetSymbolsByFile(ctx, filePath)
 	if err != nil {
 		return 0.0
 	}

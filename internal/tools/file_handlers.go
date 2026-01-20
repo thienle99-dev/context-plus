@@ -39,7 +39,7 @@ func (h *Handler) HandleListFiles(ctx context.Context, req *mcp.CallToolRequest)
 	}
 
 	// Standard list
-	files, err := p.Store.ListFiles()
+	files, err := p.Store.ListFiles(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +116,7 @@ func (h *Handler) HandleReadFile(ctx context.Context, req *mcp.CallToolRequest) 
 		if err != nil {
 			return nil, err
 		}
-		symbols, err := p.Store.GetSymbolsByFile(relPath)
+		symbols, err := p.Store.GetSymbolsByFile(ctx, relPath)
 		if err != nil {
 			return nil, err
 		}

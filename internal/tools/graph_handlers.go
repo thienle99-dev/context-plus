@@ -54,7 +54,7 @@ func (h *Handler) HandleGetCallGraph(ctx context.Context, req *mcp.CallToolReque
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	graph, err := builder.GetCallGraph(args.SymbolName, relPath, args.Depth)
+	graph, err := builder.GetCallGraph(ctx, args.SymbolName, relPath, args.Depth)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +71,7 @@ func (h *Handler) HandleGetCallGraph(ctx context.Context, req *mcp.CallToolReque
 	}
 
 	for _, callID := range graph.Calls {
-		sym, err := builder.GetSymbolByID(callID)
+		sym, err := builder.GetSymbolByID(ctx, callID)
 		if err == nil {
 			callInfo.Calls = append(callInfo.Calls, fmt.Sprintf("%s (%s)", sym.Name, sym.FilePath))
 		}
@@ -124,7 +124,7 @@ func (h *Handler) HandleGetReverseCallGraph(ctx context.Context, req *mcp.CallTo
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	graph, err := builder.GetReverseCallGraph(args.SymbolName, relPath)
+	graph, err := builder.GetReverseCallGraph(ctx, args.SymbolName, relPath)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +141,7 @@ func (h *Handler) HandleGetReverseCallGraph(ctx context.Context, req *mcp.CallTo
 	}
 
 	for _, callerID := range graph.CalledBy {
-		sym, err := builder.GetSymbolByID(callerID)
+		sym, err := builder.GetSymbolByID(ctx, callerID)
 		if err == nil {
 			callInfo.CalledBy = append(callInfo.CalledBy, fmt.Sprintf("%s (%s)", sym.Name, sym.FilePath))
 		}
@@ -185,7 +185,7 @@ func (h *Handler) HandleGetArchitectureMap(ctx context.Context, req *mcp.CallToo
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	archMap, err := builder.GetArchitectureMap(p.RootPath)
+	archMap, err := builder.GetArchitectureMap(ctx, p.RootPath)
 	if err != nil {
 		return nil, err
 	}

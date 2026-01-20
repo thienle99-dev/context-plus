@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/context-plus/server/internal/store"
@@ -25,28 +26,28 @@ type TypeHierarchyResult struct {
 	Interfaces      []store.Symbol
 }
 
-func (g *GraphBuilder) GetSymbolReferences(symbolName, filePath string) (*SymbolReferencesResult, error) {
+func (g *GraphBuilder) GetSymbolReferences(ctx context.Context, symbolName, filePath string) (*SymbolReferencesResult, error) {
 	var targetSymbol *store.Symbol
 	var err error
 
 	if filePath != "" {
-		targetSymbol, err = g.store.GetSymbolByNameAndFile(symbolName, filePath)
+		targetSymbol, err = g.store.GetSymbolByNameAndFile(ctx, symbolName, filePath)
 		if err != nil {
-			symbols, err := g.store.FindSymbolByName(symbolName)
+			symbols, err := g.store.FindSymbolByName(ctx, symbolName)
 			if err != nil || len(symbols) == 0 {
 				return nil, fmt.Errorf("symbol %s not found", symbolName)
 			}
 			targetSymbol = &symbols[0]
 		}
 	} else {
-		symbols, err := g.store.FindSymbolByName(symbolName)
+		symbols, err := g.store.FindSymbolByName(ctx, symbolName)
 		if err != nil || len(symbols) == 0 {
 			return nil, fmt.Errorf("symbol %s not found", symbolName)
 		}
 		targetSymbol = &symbols[0]
 	}
 
-	refs, err := g.store.GetReferencesTo(targetSymbol.ID)
+	refs, err := g.store.GetReferencesTo(ctx, targetSymbol.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -68,15 +69,15 @@ func (g *GraphBuilder) GetSymbolReferences(symbolName, filePath string) (*Symbol
 	}, nil
 }
 
-func (g *GraphBuilder) GetSymbolDefinition(symbolName, contextFilePath string) (*store.Symbol, error) {
+func (g *GraphBuilder) GetSymbolDefinition(ctx context.Context, symbolName, contextFilePath string) (*store.Symbol, error) {
 	if contextFilePath != "" {
-		sym, err := g.store.GetSymbolByNameAndFile(symbolName, contextFilePath)
+		sym, err := g.store.GetSymbolByNameAndFile(ctx, symbolName, contextFilePath)
 		if err == nil {
 			return sym, nil
 		}
 	}
 
-	symbols, err := g.store.FindSymbolByName(symbolName)
+	symbols, err := g.store.FindSymbolByName(ctx, symbolName)
 	if err != nil {
 		return nil, err
 	}
@@ -88,8 +89,8 @@ func (g *GraphBuilder) GetSymbolDefinition(symbolName, contextFilePath string) (
 	return &symbols[0], nil
 }
 
-func (g *GraphBuilder) GetTypeHierarchy(typeName string) (*TypeHierarchyResult, error) {
-	symbols, err := g.store.FindSymbolByName(typeName)
+func (g *GraphBuilder) GetTypeHierarchy(ctx context.Context, typeName string) (*TypeHierarchyResult, error) {
+	symbols, err := g.store.FindSymbolByName(ctx, typeName)
 	if err != nil || len(symbols) == 0 {
 		return nil, fmt.Errorf("type %s not found", typeName)
 	}
@@ -103,7 +104,7 @@ func (g *GraphBuilder) GetTypeHierarchy(typeName string) (*TypeHierarchyResult, 
 	}
 
 	if targetType.Kind == "interface" {
-		impls, err := g.store.GetInterfaceImplementations(typeName)
+		impls, err := g.store.GetInterfaceImplementations(ctx, typeName)
 		if err == nil {
 			result.Implementations = impls
 		}
@@ -112,11 +113,11 @@ func (g *GraphBuilder) GetTypeHierarchy(typeName string) (*TypeHierarchyResult, 
 	return result, nil
 }
 
-func (g *GraphBuilder) FindImplementations(interfaceName string) ([]store.Symbol, error) {
-	symbols, err := g.store.FindSymbolByNameAndKind(interfaceName, "interface")
+func (g *GraphBuilder) FindImplementations(ctx context.Context, interfaceName string) ([]store.Symbol, error) {
+	symbols, err := g.store.FindSymbolByNameAndKind(ctx, interfaceName, "interface")
 	if err != nil || len(symbols) == 0 {
 		return nil, fmt.Errorf("interface %s not found", interfaceName)
 	}
 
-	return g.store.GetInterfaceImplementations(interfaceName)
+	return g.store.GetInterfaceImplementations(ctx, interfaceName)
 }

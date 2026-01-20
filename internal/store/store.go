@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/binary"
 	"fmt"
@@ -64,7 +65,7 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
-func (s *Store) UpsertFile(meta FileMeta) error {
+func (s *Store) UpsertFile(ctx context.Context, meta FileMeta) error {
 	query := `
 	INSERT INTO files (path, hash, size, mod_time, language, loc, complexity, last_summary_hash)
 	VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -77,15 +78,15 @@ func (s *Store) UpsertFile(meta FileMeta) error {
 		complexity=excluded.complexity,
 		last_summary_hash=excluded.last_summary_hash;
 	`
-	_, err := s.db.Exec(query,
+	_, err := s.db.ExecContext(ctx, query,
 		meta.Path, meta.Hash, meta.Size, meta.ModTime, meta.Language,
 		meta.LOC, meta.Complexity, meta.LastSummaryHash,
 	)
 	return err
 }
 
-func (s *Store) GetFile(path string) (FileMeta, bool, error) {
-	row := s.db.QueryRow(`SELECT path, hash, size, mod_time, language, loc, complexity, last_summary_hash FROM files WHERE path = ?`, path)
+func (s *Store) GetFile(ctx context.Context, path string) (FileMeta, bool, error) {
+	row := s.db.QueryRowContext(ctx, `SELECT path, hash, size, mod_time, language, loc, complexity, last_summary_hash FROM files WHERE path = ?`, path)
 	var m FileMeta
 	var lastSummaryHash sql.NullString
 	err := row.Scan(&m.Path, &m.Hash, &m.Size, &m.ModTime, &m.Language, &m.LOC, &m.Complexity, &lastSummaryHash)
@@ -101,8 +102,8 @@ func (s *Store) GetFile(path string) (FileMeta, bool, error) {
 	return m, true, nil
 }
 
-func (s *Store) ListFiles() ([]FileMeta, error) {
-	rows, err := s.db.Query(`SELECT path, hash, size, mod_time, language, loc, complexity, last_summary_hash FROM files`)
+func (s *Store) ListFiles(ctx context.Context) ([]FileMeta, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT path, hash, size, mod_time, language, loc, complexity, last_summary_hash FROM files`)
 	if err != nil {
 		return nil, err
 	}
@@ -123,36 +124,36 @@ func (s *Store) ListFiles() ([]FileMeta, error) {
 	return files, nil
 }
 
-func (s *Store) DeleteFile(path string) error {
-	_, err := s.db.Exec(`DELETE FROM files WHERE path = ?`, path)
+func (s *Store) DeleteFile(ctx context.Context, path string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM files WHERE path = ?`, path)
 	return err
 }
 
-func (s *Store) ReplaceChunks(path string, chunks []CodeChunk) error {
-	tx, err := s.db.Begin()
+func (s *Store) ReplaceChunks(ctx context.Context, path string, chunks []CodeChunk) error {
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 
-	if _, err := tx.Exec(`DELETE FROM chunks WHERE file_path = ?`, path); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM chunks WHERE file_path = ?`, path); err != nil {
 		return err
 	}
 
-	stmt, err := tx.Prepare(`INSERT INTO chunks (file_path, start_line, end_line, text) VALUES (?, ?, ?, ?)`)
+	stmt, err := tx.PrepareContext(ctx, `INSERT INTO chunks (file_path, start_line, end_line, text) VALUES (?, ?, ?, ?)`)
 	if err != nil {
 		return err
 	}
 	defer stmt.Close()
 
-	vecStmt, err := tx.Prepare(`INSERT INTO vec_code (chunk_id, vector) VALUES (?, ?)`)
+	vecStmt, err := tx.PrepareContext(ctx, `INSERT INTO vec_code (chunk_id, vector) VALUES (?, ?)`)
 	if err != nil {
 		return err
 	}
 	defer vecStmt.Close()
 
 	for _, c := range chunks {
-		res, err := stmt.Exec(path, c.StartLine, c.EndLine, c.Text)
+		res, err := stmt.ExecContext(ctx, path, c.StartLine, c.EndLine, c.Text)
 		if err != nil {
 			return err
 		}
@@ -168,7 +169,7 @@ func (s *Store) ReplaceChunks(path string, chunks []CodeChunk) error {
 				return err
 			}
 
-			if _, err := vecStmt.Exec(id, buf.Bytes()); err != nil {
+			if _, err := vecStmt.ExecContext(ctx, id, buf.Bytes()); err != nil {
 				return err
 			}
 		}
@@ -178,8 +179,8 @@ func (s *Store) ReplaceChunks(path string, chunks []CodeChunk) error {
 }
 
 // SearchChunks performs a simple text search (LIKE)
-func (s *Store) SearchChunks(query string, limit int) ([]CodeChunk, error) {
-	rows, err := s.db.Query(`SELECT file_path, start_line, end_line, text FROM chunks WHERE text LIKE ? LIMIT ?`, "%"+query+"%", limit)
+func (s *Store) SearchChunks(ctx context.Context, query string, limit int) ([]CodeChunk, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT file_path, start_line, end_line, text FROM chunks WHERE text LIKE ? LIMIT ?`, "%"+query+"%", limit)
 	if err != nil {
 		return nil, err
 	}
@@ -198,8 +199,8 @@ func (s *Store) SearchChunks(query string, limit int) ([]CodeChunk, error) {
 
 // Symbol Operations
 
-func (s *Store) InsertSymbol(sym Symbol) (int64, error) {
-	res, err := s.db.Exec(`INSERT INTO symbols (file_path, name, kind, start_line, end_line, signature, doc) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+func (s *Store) InsertSymbol(ctx context.Context, sym Symbol) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `INSERT INTO symbols (file_path, name, kind, start_line, end_line, signature, doc) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		sym.FilePath, sym.Name, sym.Kind, sym.StartLine, sym.EndLine, sym.Signature, sym.Doc)
 	if err != nil {
 		return 0, err
@@ -207,8 +208,8 @@ func (s *Store) InsertSymbol(sym Symbol) (int64, error) {
 	return res.LastInsertId()
 }
 
-func (s *Store) GetSymbolsByFile(path string) ([]Symbol, error) {
-	rows, err := s.db.Query(`SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE file_path = ?`, path)
+func (s *Store) GetSymbolsByFile(ctx context.Context, path string) ([]Symbol, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE file_path = ?`, path)
 	if err != nil {
 		return nil, err
 	}
@@ -225,28 +226,28 @@ func (s *Store) GetSymbolsByFile(path string) ([]Symbol, error) {
 	return symbols, nil
 }
 
-func (s *Store) DeleteSymbols(filePath string) error {
+func (s *Store) DeleteSymbols(ctx context.Context, filePath string) error {
 	// Cascade delete should handle references if configured, but let's be safe or strict.
 	// We should probably delete references where this file is the source.
-	_, err := s.db.Exec(`DELETE FROM symbols WHERE file_path = ?`, filePath)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM symbols WHERE file_path = ?`, filePath)
 	if err != nil {
 		return err
 	}
 	// Also delete references originating from this file
-	_, err = s.db.Exec(`DELETE FROM symbol_references WHERE file_path = ?`, filePath)
+	_, err = s.db.ExecContext(ctx, `DELETE FROM symbol_references WHERE file_path = ?`, filePath)
 	return err
 }
 
 // Reference Operations
 
-func (s *Store) InsertReference(ref Reference) error {
-	_, err := s.db.Exec(`INSERT INTO symbol_references (source_symbol_id, target_symbol_id, file_path, line, kind) VALUES (?, ?, ?, ?, ?)`,
+func (s *Store) InsertReference(ctx context.Context, ref Reference) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO symbol_references (source_symbol_id, target_symbol_id, file_path, line, kind) VALUES (?, ?, ?, ?, ?)`,
 		ref.SourceSymbolID, ref.TargetSymbolID, ref.FilePath, ref.Line, ref.Kind)
 	return err
 }
 
-func (s *Store) GetReferencesTo(symbolID int64) ([]Reference, error) {
-	rows, err := s.db.Query(`SELECT id, source_symbol_id, target_symbol_id, file_path, line, kind FROM symbol_references WHERE target_symbol_id = ?`, symbolID)
+func (s *Store) GetReferencesTo(ctx context.Context, symbolID int64) ([]Reference, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, source_symbol_id, target_symbol_id, file_path, line, kind FROM symbol_references WHERE target_symbol_id = ?`, symbolID)
 	if err != nil {
 		return nil, err
 	}
@@ -263,8 +264,8 @@ func (s *Store) GetReferencesTo(symbolID int64) ([]Reference, error) {
 	return refs, nil
 }
 
-func (s *Store) GetReferencesFrom(symbolID int64) ([]Reference, error) {
-	rows, err := s.db.Query(`SELECT id, source_symbol_id, target_symbol_id, file_path, line, kind FROM symbol_references WHERE source_symbol_id = ?`, symbolID)
+func (s *Store) GetReferencesFrom(ctx context.Context, symbolID int64) ([]Reference, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, source_symbol_id, target_symbol_id, file_path, line, kind FROM symbol_references WHERE source_symbol_id = ?`, symbolID)
 	if err != nil {
 		return nil, err
 	}
@@ -281,8 +282,8 @@ func (s *Store) GetReferencesFrom(symbolID int64) ([]Reference, error) {
 	return refs, nil
 }
 
-func (s *Store) GetSymbolByID(id int64) (*Symbol, error) {
-	row := s.db.QueryRow(`SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE id = ?`, id)
+func (s *Store) GetSymbolByID(ctx context.Context, id int64) (*Symbol, error) {
+	row := s.db.QueryRowContext(ctx, `SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE id = ?`, id)
 	var sym Symbol
 	err := row.Scan(&sym.ID, &sym.FilePath, &sym.Name, &sym.Kind, &sym.StartLine, &sym.EndLine, &sym.Signature, &sym.Doc)
 	if err == sql.ErrNoRows {
@@ -296,8 +297,8 @@ func (s *Store) GetSymbolByID(id int64) (*Symbol, error) {
 
 // History Operations
 
-func (s *Store) InsertHistory(entry HistoryEntry) (int64, error) {
-	res, err := s.db.Exec(`INSERT INTO history (file_path, timestamp, diff, author, action) VALUES (?, ?, ?, ?, ?)`,
+func (s *Store) InsertHistory(ctx context.Context, entry HistoryEntry) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `INSERT INTO history (file_path, timestamp, diff, author, action) VALUES (?, ?, ?, ?, ?)`,
 		entry.FilePath, entry.Timestamp, entry.Diff, entry.Author, entry.Action)
 	if err != nil {
 		return 0, err
@@ -305,8 +306,8 @@ func (s *Store) InsertHistory(entry HistoryEntry) (int64, error) {
 	return res.LastInsertId()
 }
 
-func (s *Store) GetFileHistory(filePath string, limit int) ([]HistoryEntry, error) {
-	rows, err := s.db.Query(`SELECT id, file_path, timestamp, diff, author, action FROM history WHERE file_path = ? ORDER BY timestamp DESC LIMIT ?`, filePath, limit)
+func (s *Store) GetFileHistory(ctx context.Context, filePath string, limit int) ([]HistoryEntry, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, file_path, timestamp, diff, author, action FROM history WHERE file_path = ? ORDER BY timestamp DESC LIMIT ?`, filePath, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -323,8 +324,8 @@ func (s *Store) GetFileHistory(filePath string, limit int) ([]HistoryEntry, erro
 	return entries, nil
 }
 
-func (s *Store) GetRecentHistory(limit int) ([]HistoryEntry, error) {
-	rows, err := s.db.Query(`SELECT id, file_path, timestamp, diff, author, action FROM history ORDER BY timestamp DESC LIMIT ?`, limit)
+func (s *Store) GetRecentHistory(ctx context.Context, limit int) ([]HistoryEntry, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, file_path, timestamp, diff, author, action FROM history ORDER BY timestamp DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -341,8 +342,8 @@ func (s *Store) GetRecentHistory(limit int) ([]HistoryEntry, error) {
 	return entries, nil
 }
 
-func (s *Store) FindSymbolByName(name string) ([]Symbol, error) {
-	rows, err := s.db.Query(`SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE name = ?`, name)
+func (s *Store) FindSymbolByName(ctx context.Context, name string) ([]Symbol, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE name = ?`, name)
 	if err != nil {
 		return nil, err
 	}
@@ -359,8 +360,8 @@ func (s *Store) FindSymbolByName(name string) ([]Symbol, error) {
 	return symbols, nil
 }
 
-func (s *Store) FindSymbolByNameAndKind(name, kind string) ([]Symbol, error) {
-	rows, err := s.db.Query(`SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE name = ? AND kind = ?`, name, kind)
+func (s *Store) FindSymbolByNameAndKind(ctx context.Context, name, kind string) ([]Symbol, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE name = ? AND kind = ?`, name, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -377,8 +378,8 @@ func (s *Store) FindSymbolByNameAndKind(name, kind string) ([]Symbol, error) {
 	return symbols, nil
 }
 
-func (s *Store) GetSymbolByNameAndFile(name, filePath string) (*Symbol, error) {
-	row := s.db.QueryRow(`SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE name = ? AND file_path = ?`, name, filePath)
+func (s *Store) GetSymbolByNameAndFile(ctx context.Context, name, filePath string) (*Symbol, error) {
+	row := s.db.QueryRowContext(ctx, `SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE name = ? AND file_path = ?`, name, filePath)
 	var sym Symbol
 	err := row.Scan(&sym.ID, &sym.FilePath, &sym.Name, &sym.Kind, &sym.StartLine, &sym.EndLine, &sym.Signature, &sym.Doc)
 	if err == sql.ErrNoRows {
@@ -390,7 +391,7 @@ func (s *Store) GetSymbolByNameAndFile(name, filePath string) (*Symbol, error) {
 	return &sym, nil
 }
 
-func (s *Store) GetAllReferencesToSymbol(symbolName string) ([]ReferenceWithContext, error) {
+func (s *Store) GetAllReferencesToSymbol(ctx context.Context, symbolName string) ([]ReferenceWithContext, error) {
 	query := `
 		SELECT 
 			r.id, r.source_symbol_id, r.target_symbol_id, r.file_path, r.line, r.kind,
@@ -401,7 +402,7 @@ func (s *Store) GetAllReferencesToSymbol(symbolName string) ([]ReferenceWithCont
 		JOIN symbols s2 ON r.target_symbol_id = s2.id
 		WHERE s2.name = ?
 	`
-	rows, err := s.db.Query(query, symbolName)
+	rows, err := s.db.QueryContext(ctx, query, symbolName)
 	if err != nil {
 		return nil, err
 	}
@@ -428,7 +429,7 @@ func (s *Store) GetAllReferencesToSymbol(symbolName string) ([]ReferenceWithCont
 	return results, nil
 }
 
-func (s *Store) GetInterfaceImplementations(interfaceName string) ([]Symbol, error) {
+func (s *Store) GetInterfaceImplementations(ctx context.Context, interfaceName string) ([]Symbol, error) {
 	query := `
 		SELECT DISTINCT s.id, s.file_path, s.name, s.kind, s.start_line, s.end_line, s.signature, s.doc
 		FROM symbols s
@@ -436,7 +437,7 @@ func (s *Store) GetInterfaceImplementations(interfaceName string) ([]Symbol, err
 		JOIN symbols iface ON r.target_symbol_id = iface.id
 		WHERE iface.name = ? AND iface.kind = 'interface' AND r.kind = 'interface_impl'
 	`
-	rows, err := s.db.Query(query, interfaceName)
+	rows, err := s.db.QueryContext(ctx, query, interfaceName)
 	if err != nil {
 		return nil, err
 	}
