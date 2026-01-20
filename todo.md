@@ -227,3 +227,60 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
   - Pass toàn bộ project qua `go vet`, `staticcheck` hoặc tương đương; fix các warning quan trọng.
 - [x] **Documentation trong code**
   - Thêm GoDoc cho các type/exported function quan trọng (`Indexer`, `ContextOptimizer`, `Store`, `Handler`, v.v.) để IDE & LSP tận dụng được tối đa.
+
+---
+
+## 10. Agent Analytics & E2E Flows
+
+- [ ] **Agent Metrics & Telemetry**
+  - Thu thập metrics: số lần gọi mỗi tool, tỉ lệ lỗi, latency (p50/p90/p99), số lần retry, số lần vượt token limit.
+  - Thiết kế schema và storage cho metrics (có thể tái sử dụng `store` hoặc file/log riêng).
+  - Thêm tool `get_agent_metrics` để agent/UX có thể query nhanh.
+
+- [ ] **E2E Flows theo Client**
+  - Định nghĩa các kịch bản chuẩn cho từng client:
+    - Claude: debug bug, refactor hàm, security review.
+    - Cursor: \"jump in\", quick-fix, guided refactor.
+    - Antigravity/Codex: indexing + audit pipeline.
+    - Copilot: pre-flight analysis trước khi generate code.
+  - Tạo docs/workflow JSON mô tả rõ từng flow dùng những tools nào, theo thứ tự nào.
+
+- [ ] **Tool Ergonomics cho Agent**
+  - Chuẩn hoá input/output cho các tools meta (`batch_execute_tools`, `execute_workflow`, `plan_query_execution`, `estimate_operation_cost`) để agent dễ parse và compose.
+  - Viết \"Agent Cheatsheet\" (ngắn, thực dụng) giải thích:
+    - Khi nào dùng `get_relevant_context` vs `optimize_context_for_query`.
+    - Khi nào nên batch vs multi-file vs parallel search.
+
+- [ ] **Robustness & Fallbacks**
+  - Đảm bảo các tools meta có error model thống nhất: `{code, message, hint}`.
+  - Thêm fallback hợp lý khi embedder/LSP/git không khả dụng (reduced mode nhưng vẫn trả lời được).
+
+- [ ] **Auto-sync Rules & Docs**
+  - Xây tool `generate_rules_from_tools`:
+    - Đọc danh sách tools từ `internal/tools` → generate/update các file trong `rules/` và snippet `.cursorrules`.
+  - Giảm nguy cơ lệch giữa code thực tế và hướng dẫn cho agent.
+
+---
+
+## 11. Production Hardening & Operational Readiness
+
+- [ ] **Config Profiles (dev/local/prod)**
+  - Thiết kế cơ chế cấu hình profile (ENV/flag) phân biệt: log level, bật/tắt dashboard, bật/tắt security scan mặc định.
+  - Đảm bảo khi chạy ở chế độ \"prod\" mọi đường đi nguy hiểm (public dashboard, debug endpoints) đều off by default.
+
+- [ ] **Graceful Shutdown**
+  - Đảm bảo khi process bị dừng (SIGINT/SIGTERM) thì:
+    - Đóng `Store` và DB connection an toàn.
+    - Dừng indexer workers, watcher, LSP client, git integration một cách clean.
+  - Thêm test/integration đơn giản (start → work → shutdown) để tránh leak handle/goroutine.
+
+- [ ] **Server Status & Health Tools**
+  - Thêm tool `get_server_status` hoặc HTTP endpoint nhẹ:
+    - Trả về: version, uptime, số project active, indexer queue length, trạng thái DB.
+  - Dùng để nhanh chóng kiểm tra Context Plus \"khỏe\" hay không khi client gặp lỗi.
+
+- [ ] **Versioning & Changelog**
+  - Gắn `version` (semver) vào:
+    - Output của `get_server_status` và/hoặc `get_agent_metrics`.
+    - README (badge version) và `CHANGELOG.md` cho các thay đổi lớn.
+  - Đảm bảo mọi breaking change đều được ghi lại rõ trong changelog.

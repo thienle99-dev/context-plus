@@ -50,7 +50,7 @@ func (h *Handler) HandleGetFileHistory(ctx context.Context, req *mcp.CallToolReq
 	}
 
 	tracker := history.NewHistoryTracker(p.Store)
-	entries, err := tracker.GetFileHistory(args.FilePath, args.Limit)
+	entries, err := tracker.GetFileHistory(ctx, args.FilePath, args.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ func (h *Handler) HandleGetChangeLog(ctx context.Context, req *mcp.CallToolReque
 	}
 
 	tracker := history.NewHistoryTracker(p.Store)
-	entries, err := tracker.GetChangeLog(args.Limit)
+	entries, err := tracker.GetChangeLog(ctx, args.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +210,7 @@ func (h *Handler) HandleGetCodeMetrics(ctx context.Context, req *mcp.CallToolReq
 		}
 	} else {
 		// Project-wide metrics
-		projectMetrics, err := calc.GetProjectMetrics()
+		projectMetrics, err := calc.GetProjectMetrics(ctx)
 		if err != nil {
 			return nil, err
 		}

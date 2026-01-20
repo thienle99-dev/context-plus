@@ -37,7 +37,7 @@ func (h *Handler) HandleGetImportGraph(ctx context.Context, req *mcp.CallToolReq
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	graph, err := builder.GetImportGraph(p.RootPath)
+	graph, err := builder.GetImportGraph(ctx, p.RootPath)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func (h *Handler) HandleDetectCircularDependencies(ctx context.Context, req *mcp
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	cycles, err := builder.DetectCircularDependencies(p.RootPath)
+	cycles, err := builder.DetectCircularDependencies(ctx, p.RootPath)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +137,7 @@ func (h *Handler) HandleAnalyzeUnusedImports(ctx context.Context, req *mcp.CallT
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	unused, err := builder.AnalyzeUnusedImports(args.FilePath)
+	unused, err := builder.AnalyzeUnusedImports(ctx, args.FilePath)
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +194,7 @@ func (h *Handler) HandleGetDependencyImpact(ctx context.Context, req *mcp.CallTo
 	}
 
 	builder := analysis.NewGraphBuilder(p.Store)
-	impact, err := builder.GetDependencyImpact(args.PackagePath)
+	impact, err := builder.GetDependencyImpact(ctx, args.PackagePath)
 	if err != nil {
 		return nil, err
 	}

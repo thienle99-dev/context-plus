@@ -86,10 +86,7 @@ func (h *Handler) HandleMultiFileOperation(ctx context.Context, req *mcp.CallToo
 					"path":       filePath,
 				})
 				res, handlerErr := h.HandleReadFile(ctx, &mcp.CallToolRequest{
-					Params: struct {
-						Name      string          `json:"name"`
-						Arguments json.RawMessage `json:"arguments,omitempty"`
-					}{
+					Params: &mcp.CallToolParamsRaw{
 						Name:      "read_file",
 						Arguments: readArgs,
 					},
@@ -126,10 +123,7 @@ func (h *Handler) HandleMultiFileOperation(ctx context.Context, req *mcp.CallToo
 					"type":       "security",
 				})
 				res, handlerErr := h.HandleScanCode(ctx, &mcp.CallToolRequest{
-					Params: struct {
-						Name      string          `json:"name"`
-						Arguments json.RawMessage `json:"arguments,omitempty"`
-					}{
+					Params: &mcp.CallToolParamsRaw{
 						Name:      "scan_code",
 						Arguments: scanArgs,
 					},

@@ -48,7 +48,7 @@ func (h *Handler) HandleInitIndex(ctx context.Context, req *mcp.CallToolRequest)
 		return nil, fmt.Errorf("init failed: %v", err)
 	}
 
-	count, dur, err := p.Indexer.InitIndex(false)
+	count, dur, err := p.Indexer.InitIndex(ctx, false)
 	if err != nil {
 		return nil, fmt.Errorf("indexing failed: %v", err)
 	}
