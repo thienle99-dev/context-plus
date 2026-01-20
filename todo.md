@@ -232,12 +232,12 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
 
 ## 10. Agent Analytics & E2E Flows
 
-- [ ] **Agent Metrics & Telemetry**
+- [x] **Agent Metrics & Telemetry**
   - Thu thập metrics: số lần gọi mỗi tool, tỉ lệ lỗi, latency (p50/p90/p99), số lần retry, số lần vượt token limit.
   - Thiết kế schema và storage cho metrics (có thể tái sử dụng `store` hoặc file/log riêng).
   - Thêm tool `get_agent_metrics` để agent/UX có thể query nhanh.
 
-- [ ] **E2E Flows theo Client**
+- [x] **E2E Flows theo Client**
   - Định nghĩa các kịch bản chuẩn cho từng client:
     - Claude: debug bug, refactor hàm, security review.
     - Cursor: \"jump in\", quick-fix, guided refactor.
@@ -245,7 +245,7 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
     - Copilot: pre-flight analysis trước khi generate code.
   - Tạo docs/workflow JSON mô tả rõ từng flow dùng những tools nào, theo thứ tự nào.
 
-- [ ] **Tool Ergonomics cho Agent**
+- [x] **Tool Ergonomics cho Agent**
   - Chuẩn hoá input/output cho các tools meta (`batch_execute_tools`, `execute_workflow`, `plan_query_execution`, `estimate_operation_cost`) để agent dễ parse và compose.
   - Viết \"Agent Cheatsheet\" (ngắn, thực dụng) giải thích:
     - Khi nào dùng `get_relevant_context` vs `optimize_context_for_query`.

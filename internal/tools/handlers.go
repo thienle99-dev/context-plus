@@ -3,6 +3,7 @@ package tools
 import (
 	"github.com/context-plus/server/internal/core/workspace"
 	"github.com/context-plus/server/internal/embeddings"
+	"github.com/context-plus/server/internal/telemetry"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -23,10 +24,14 @@ func (tc *ToolCollector) AddTool(tool *mcp.Tool, handler mcp.ToolHandler) {
 type Handler struct {
 	Manager  *workspace.Manager
 	Embedder embeddings.Embedder
+	Metrics  *telemetry.MetricsCollector
 }
 
 func NewHandler(m *workspace.Manager) *Handler {
-	return &Handler{Manager: m}
+	return &Handler{
+		Manager: m,
+		Metrics: telemetry.NewMetricsCollector(),
+	}
 }
 
 // RegisterTools registers all tools with the server
@@ -44,6 +49,7 @@ func (h *Handler) RegisterTools(s ToolRegistrar) {
 	h.registerEditTools(s)
 	h.registerExecutionTools(s)
 	h.registerMemoryTools(s)
+	h.registerTelemetryTools(s)
 }
 
 // GetTools returns a list of all available tools
@@ -162,4 +168,8 @@ func (h *Handler) registerEfficiencyTools(s ToolRegistrar) {
 	s.AddTool(h.autoRetryWithFallbackTool(), h.HandleAutoRetryWithFallback)
 	s.AddTool(h.getProjectHealthTool(), h.HandleGetProjectHealth)
 	s.AddTool(h.getCachedResultTool(), h.HandleGetCachedResult)
+}
+
+func (h *Handler) registerTelemetryTools(s ToolRegistrar) {
+	s.AddTool(h.getAgentMetricsTool(), h.HandleGetAgentMetrics)
 }
