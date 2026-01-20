@@ -64,6 +64,8 @@ func (h *Handler) registerCoreTools(s ToolRegistrar) {
 	s.AddTool(h.readFileTool(), h.HandleReadFile)
 	s.AddTool(h.searchCodeTool(), h.HandleSearchCode)
 	s.AddTool(h.getArchitectureMapTool(), h.HandleGetArchitectureMap)
+	s.AddTool(h.deleteFileTool(), h.HandleDeleteFile)
+	s.AddTool(h.moveFileTool(), h.HandleMoveFile)
 }
 
 func (h *Handler) registerGraphTools(s ToolRegistrar) {
@@ -107,6 +109,10 @@ func (h *Handler) registerCoverageTools(s ToolRegistrar) {
 
 func (h *Handler) registerSecurityTools(s ToolRegistrar) {
 	s.AddTool(h.scanCodeTool(), h.HandleScanCode)
+	s.AddTool(h.detectHardcodedSecretsTool(), h.HandleDetectHardcodedSecrets)
+	s.AddTool(h.checkSQLInjectionTool(), h.HandleCheckSQLInjection)
+	s.AddTool(h.analyzeDependencyVulnerabilitiesTool(), h.HandleAnalyzeDependencyVulnerabilities)
+	s.AddTool(h.checkLicenseComplianceTool(), h.HandleCheckLicenseCompliance)
 }
 
 func (h *Handler) registerContextTools(s ToolRegistrar) {

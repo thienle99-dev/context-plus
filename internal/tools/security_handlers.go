@@ -55,7 +55,7 @@ func (h *Handler) HandleScanCode(ctx context.Context, req *mcp.CallToolRequest) 
 	switch args.Type {
 	case "secrets":
 		scanner := security.NewScanner(p.Store)
-		secrets, err := scanner.DetectHardcodedSecrets(args.FilePath)
+		secrets, err := scanner.DetectHardcodedSecrets(ctx, args.FilePath)
 		if err != nil {
 			return nil, err
 		}
@@ -64,7 +64,7 @@ func (h *Handler) HandleScanCode(ctx context.Context, req *mcp.CallToolRequest) 
 
 	case "sql_injection":
 		scanner := security.NewScanner(p.Store)
-		risks, err := scanner.CheckSQLInjection(args.FilePath)
+		risks, err := scanner.CheckSQLInjection(ctx, args.FilePath)
 		if err != nil {
 			return nil, err
 		}
@@ -73,7 +73,7 @@ func (h *Handler) HandleScanCode(ctx context.Context, req *mcp.CallToolRequest) 
 
 	case "dependencies":
 		scanner := security.NewDependencyScanner(p.Store, p.RootPath)
-		vulns, err := scanner.AnalyzeDependencyVulnerabilities()
+		vulns, err := scanner.AnalyzeDependencyVulnerabilities(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -82,7 +82,7 @@ func (h *Handler) HandleScanCode(ctx context.Context, req *mcp.CallToolRequest) 
 
 	case "licenses":
 		scanner := security.NewDependencyScanner(p.Store, p.RootPath)
-		compliance, err := scanner.CheckLicenseCompliance()
+		compliance, err := scanner.CheckLicenseCompliance(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -91,7 +91,7 @@ func (h *Handler) HandleScanCode(ctx context.Context, req *mcp.CallToolRequest) 
 
 	default: // "security"
 		scanner := security.NewScanner(p.Store)
-		issues, err := scanner.ScanSecurityIssues(args.FilePath)
+		issues, err := scanner.ScanSecurityIssues(ctx, args.FilePath)
 		if err != nil {
 			return nil, err
 		}
@@ -105,4 +105,60 @@ func (h *Handler) HandleScanCode(ctx context.Context, req *mcp.CallToolRequest) 
 			&mcp.TextContent{Text: message + "\n\n" + string(out)},
 		},
 	}, nil
+}
+
+func (h *Handler) detectHardcodedSecretsTool() *mcp.Tool {
+	t := h.scanCodeTool()
+	t.Name = "detect_hardcoded_secrets"
+	t.Description = "Detect potential hardcoded secrets"
+	return t
+}
+
+func (h *Handler) HandleDetectHardcodedSecrets(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	return h.handleSpecificScan(ctx, req, "secrets")
+}
+
+func (h *Handler) checkSQLInjectionTool() *mcp.Tool {
+	t := h.scanCodeTool()
+	t.Name = "check_sql_injection"
+	t.Description = "Check for SQL injection vulnerabilities"
+	return t
+}
+
+func (h *Handler) HandleCheckSQLInjection(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	return h.handleSpecificScan(ctx, req, "sql_injection")
+}
+
+func (h *Handler) analyzeDependencyVulnerabilitiesTool() *mcp.Tool {
+	t := h.scanCodeTool()
+	t.Name = "analyze_dependency_vulnerabilities"
+	t.Description = "Analyze dependencies for known vulnerabilities"
+	return t
+}
+
+func (h *Handler) HandleAnalyzeDependencyVulnerabilities(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	return h.handleSpecificScan(ctx, req, "dependencies")
+}
+
+func (h *Handler) checkLicenseComplianceTool() *mcp.Tool {
+	t := h.scanCodeTool()
+	t.Name = "check_license_compliance"
+	t.Description = "Check license compliance of dependencies"
+	return t
+}
+
+func (h *Handler) HandleCheckLicenseCompliance(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	return h.handleSpecificScan(ctx, req, "licenses")
+}
+
+func (h *Handler) handleSpecificScan(ctx context.Context, req *mcp.CallToolRequest, scanType string) (*mcp.CallToolResult, error) {
+	// Inject type argument
+	var args map[string]interface{}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+	args["type"] = scanType
+	newArgs, _ := json.Marshal(args)
+	req.Params.Arguments = newArgs
+	return h.HandleScanCode(ctx, req)
 }

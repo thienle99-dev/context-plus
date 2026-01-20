@@ -3,8 +3,11 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	stdOs "os"
+	"path/filepath"
 
+	"github.com/context-plus/server/internal/audit"
 	"github.com/context-plus/server/internal/fs"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -149,7 +152,134 @@ func (h *Handler) HandleReadFile(ctx context.Context, req *mcp.CallToolRequest) 
 
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
-			&mcp.TextContent{Text: string(content)},
+			&mcp.TextContent{
+				Text: string(content),
+			},
+		},
+	}, nil
+}
+
+func (h *Handler) deleteFileTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "delete_file",
+		Description: "Delete a file from the project",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"path":       map[string]interface{}{"type": "string"},
+			},
+			"required": []string{"path"},
+		},
+	}
+}
+
+func (h *Handler) HandleDeleteFile(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		Path      string `json:"path"`
+	}
+	if err := requireArgs(req, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.getProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	absPath, err := fs.NormalizePath(p.RootPath, args.Path)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := stdOs.Remove(absPath); err != nil {
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Failed to delete file: %v", err)}}}, nil
+	}
+
+	// Audit
+	audit.Log(p.ID, "delete_file", map[string]interface{}{
+		"file_path": args.Path,
+		"abs_path":  absPath,
+	})
+
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{
+			&mcp.TextContent{Text: fmt.Sprintf("Successfully deleted file: %s", args.Path)},
+		},
+	}, nil
+}
+
+func (h *Handler) moveFileTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "move_file",
+		Description: "Move or rename a file within the project",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"source":     map[string]interface{}{"type": "string"},
+				"dest":       map[string]interface{}{"type": "string"},
+			},
+			"required": []string{"source", "dest"},
+		},
+	}
+}
+
+func (h *Handler) HandleMoveFile(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		Source    string `json:"source"`
+		Dest      string `json:"dest"`
+	}
+	if err := requireArgs(req, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.getProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	absSource, err := fs.NormalizePath(p.RootPath, args.Source)
+	if err != nil {
+		return nil, err
+	}
+
+	// Normalize destination handling
+	// If dest appears relative, treat it relative to project root
+	absDest := args.Dest
+	if !filepath.IsAbs(args.Dest) {
+		absDest = filepath.Join(p.RootPath, args.Dest)
+	}
+
+	// Verify security of dest
+	absDest, err = fs.NormalizePath(p.RootPath, absDest)
+	if err != nil {
+		return nil, fmt.Errorf("invalid destination path: %w", err)
+	}
+
+	// Ensure destination directory exists
+	destDir := filepath.Dir(absDest)
+	if err := stdOs.MkdirAll(destDir, 0755); err != nil {
+		return nil, fmt.Errorf("failed to create destination directory: %v", err)
+	}
+
+	if err := stdOs.Rename(absSource, absDest); err != nil {
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Failed to move file: %v", err)}}}, nil
+	}
+
+	// Audit
+	audit.Log(p.ID, "move_file", map[string]interface{}{
+		"source":     args.Source,
+		"dest":       args.Dest,
+		"abs_source": absSource,
+		"abs_dest":   absDest,
+	})
+
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{
+			&mcp.TextContent{Text: fmt.Sprintf("Successfully moved %s to %s", args.Source, args.Dest)},
 		},
 	}, nil
 }

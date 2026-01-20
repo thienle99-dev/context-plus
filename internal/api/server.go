@@ -109,8 +109,8 @@ func (s *Server) Start() error {
 
 		logger.Info("HTTP API server started successfully", map[string]interface{}{"port": s.port})
 
-		// Middleware chain: Recovery -> Logging -> CORS -> Security -> Handler
-		handler := s.recoveryMiddleware(s.loggingMiddleware(corsMiddleware(s.securityMiddleware(mux))))
+		// Middleware chain: Recovery -> Logging -> RateLimit -> CORS -> Security -> Handler
+		handler := s.recoveryMiddleware(s.loggingMiddleware(s.rateLimitMiddleware(corsMiddleware(s.securityMiddleware(mux)))))
 		return http.Serve(listener, handler)
 	}
 

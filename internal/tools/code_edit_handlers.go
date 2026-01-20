@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/context-plus/server/internal/audit"
 	"github.com/context-plus/server/internal/fs"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -153,6 +154,11 @@ func (h *Handler) modifyFileLines(projectID string, filePath string, modifier fu
 	if err := os.WriteFile(absPath, []byte(newContent), 0644); err != nil {
 		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Failed to write file: %v", err)}}}, nil
 	}
+
+	audit.Log(p.ID, "modify_file", map[string]interface{}{
+		"file_path": filePath,
+		"abs_path":  absPath,
+	})
 
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{

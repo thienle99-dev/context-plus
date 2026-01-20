@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/context-plus/server/internal/api"
+	"github.com/context-plus/server/internal/audit"
 	"github.com/context-plus/server/internal/core/workspace"
 	"github.com/context-plus/server/internal/embeddings"
 	"github.com/context-plus/server/internal/logger"
@@ -53,6 +54,12 @@ func main() {
 		log.Fatalf("Failed to init logger: %v", err)
 	}
 	defer logger.GetLogger().Close()
+
+	// Initialize Audit Logger
+	if err := audit.Init(filepath.Join(logDir, "audit.jsonl")); err != nil {
+		logger.Error("Failed to init audit logger", map[string]interface{}{"error": err.Error()})
+		// Non-fatal, but worth warning
+	}
 
 	logger.Info("Starting Context Plus", map[string]interface{}{
 		"version":  "0.1.0",

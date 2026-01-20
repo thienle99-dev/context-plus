@@ -196,11 +196,11 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
 
 ## 7. Security & Hardening
 
-- [ ] **API authentication & rate limiting**
+- [x] **API authentication & rate limiting**
   - Hoàn thiện các mục còn TODO trong `task.md` liên quan đến auth/rate limit và gắn chặt với HTTP server.
-- [ ] **File system sandboxing**
+- [x] **File system sandboxing**
   - Đảm bảo tất cả đường dẫn file được chuẩn hoá về bên trong `root_path`, tránh traversals (đã có `fs` nhưng cần audit & test).
-- [ ] **Audit logging cho operation nhạy cảm**
+- [x] **Audit logging cho operation nhạy cảm**
   - Log các thao tác như `editFile`, `applyPatch`, `delete/move file`, `run_tests`, `run_linter` với project_id, user/máy gọi (nếu có), timestamp.
 
 ---

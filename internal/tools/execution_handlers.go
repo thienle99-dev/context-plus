@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
+	"github.com/context-plus/server/internal/audit"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -94,6 +95,13 @@ func (h *Handler) HandleRunTests(ctx context.Context, req *mcp.CallToolRequest) 
 		status = "failure"
 	}
 
+	// Audit
+	audit.Log(p.ID, "run_tests", map[string]interface{}{
+		"path":    args.Path,
+		"verbose": args.Verbose,
+		"status":  status,
+	})
+
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
 			&mcp.TextContent{
@@ -158,6 +166,11 @@ func (h *Handler) HandleRunLinter(ctx context.Context, req *mcp.CallToolRequest)
 		output = output[:50000] + "\n... (output truncated)"
 	}
 
+	// Audit
+	audit.Log(p.ID, "run_linter", map[string]interface{}{
+		"status": err == nil,
+	})
+
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
 			&mcp.TextContent{
@@ -219,6 +232,11 @@ func (h *Handler) HandleInstallDependencies(ctx context.Context, req *mcp.CallTo
 
 	err = cmd.Run()
 	output := stdout.String() + stderr.String()
+
+	// Audit
+	audit.Log(p.ID, "install_dependencies", map[string]interface{}{
+		"status": err == nil,
+	})
 
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{

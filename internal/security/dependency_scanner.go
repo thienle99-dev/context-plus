@@ -2,6 +2,7 @@ package security
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -98,7 +99,7 @@ var licenseRisks = map[string]struct {
 	"UNLICENSED":   {risk: "high", compatibility: "unknown"},
 }
 
-func (ds *DependencyScanner) AnalyzeDependencyVulnerabilities() ([]Vulnerability, error) {
+func (ds *DependencyScanner) AnalyzeDependencyVulnerabilities(ctx context.Context) ([]Vulnerability, error) {
 	dependencies, err := ds.extractDependencies()
 	if err != nil {
 		return nil, err
@@ -122,7 +123,7 @@ func (ds *DependencyScanner) AnalyzeDependencyVulnerabilities() ([]Vulnerability
 	return vulnerabilities, nil
 }
 
-func (ds *DependencyScanner) CheckLicenseCompliance() (*LicenseCompliance, error) {
+func (ds *DependencyScanner) CheckLicenseCompliance(ctx context.Context) (*LicenseCompliance, error) {
 	dependencies, err := ds.extractDependencies()
 	if err != nil {
 		return nil, err
