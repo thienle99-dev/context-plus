@@ -1,11 +1,11 @@
 package api
 
 import (
-	"log"
 	"net/http"
 	"sync"
 	"time"
 
+	"github.com/context-plus/server/internal/logger"
 	"github.com/gorilla/websocket"
 )
 
@@ -114,7 +114,7 @@ func (c *Client) readPump() {
 		_, _, err := c.conn.ReadMessage()
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-				log.Printf("error: %v", err)
+				logger.Error("Websocket error", map[string]interface{}{"error": err.Error()})
 			}
 			break
 		}
@@ -124,7 +124,7 @@ func (c *Client) readPump() {
 func serveWs(hub *Hub, w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Println(err)
+		logger.Error("Websocket upgrade error", map[string]interface{}{"error": err.Error()})
 		return
 	}
 	client := &Client{hub: hub, conn: conn, send: make(chan []byte, 256)}

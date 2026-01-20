@@ -2,7 +2,8 @@ package store
 
 import (
 	"fmt"
-	"log"
+
+	"github.com/context-plus/server/internal/logger"
 )
 
 // Migration represents a single database migration
@@ -40,7 +41,7 @@ func (s *Store) Migrate() error {
 			continue
 		}
 
-		log.Printf("Applying migration %d: %s", m.ID, m.Desc)
+		logger.Info(fmt.Sprintf("Applying migration %d: %s", m.ID, m.Desc))
 		if err := s.applyMigration(m); err != nil {
 			return fmt.Errorf("failed to apply migration %d: %w", m.ID, err)
 		}

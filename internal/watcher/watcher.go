@@ -2,13 +2,13 @@ package watcher
 
 import (
 	"context"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/context-plus/server/internal/indexer"
+	"github.com/context-plus/server/internal/logger"
 	"github.com/fsnotify/fsnotify"
 )
 
@@ -97,7 +97,7 @@ func (w *Watcher) watchLoop() {
 			if !ok {
 				return
 			}
-			log.Println("Watcher error:", err)
+			logger.Error("Watcher error", map[string]interface{}{"error": err.Error()})
 		}
 	}
 }

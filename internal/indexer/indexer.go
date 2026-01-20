@@ -18,6 +18,7 @@ import (
 	"github.com/context-plus/server/internal/store"
 )
 
+// Indexer manages the indexing of a workspace for code navigation and analysis.
 type Indexer struct {
 	store    *store.Store
 	rootPath string
@@ -36,6 +37,7 @@ type Indexer struct {
 	mu      sync.RWMutex // Protects metrics
 }
 
+// NewIndexer creates a new Indexer instance.
 func NewIndexer(s *store.Store, root string, embedder embeddings.Embedder, cfg Config) *Indexer {
 	if cfg.WorkerCount == 0 {
 		cfg = DefaultConfig()

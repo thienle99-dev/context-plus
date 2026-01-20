@@ -13,12 +13,14 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+// Store manages the SQLite database for the workspace.
 type Store struct {
 	db *sql.DB
 }
 
 var _ CoreStore = (*Store)(nil)
 
+// NewStore creates a new Store instance backed by SQLite.
 func NewStore(dbPath string) (*Store, error) {
 	// Ensure directory exists
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {

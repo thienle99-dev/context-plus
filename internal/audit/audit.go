@@ -3,6 +3,7 @@ package audit
 import (
 	"encoding/json"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/context-plus/server/internal/logger"
@@ -19,9 +20,12 @@ type AuditEntry struct {
 var (
 	logFile *os.File
 	logPath string
+	mu      sync.Mutex
 )
 
 func Init(path string) error {
+	mu.Lock()
+	defer mu.Unlock()
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
 		return err
@@ -32,11 +36,17 @@ func Init(path string) error {
 }
 
 func ReadLogs(limit int) ([]AuditEntry, error) {
-	if logPath == "" {
+	mu.Lock()
+	path := logPath
+	mu.Unlock()
+
+	if path == "" {
 		return nil, nil
 	}
 
-	f, err := os.Open(logPath)
+	f, err := os.Open(path)
+	// ... keeping the rest same, just need to make sure Log uses mutex
+
 	if err != nil {
 		if os.IsNotExist(err) {
 			return []AuditEntry{}, nil
@@ -87,6 +97,8 @@ func Log(projectID, op string, details interface{}) {
 	})
 
 	// 2. Log to dedicated audit file (append line)
+	mu.Lock()
+	defer mu.Unlock()
 	if logFile != nil {
 		bytes, _ := json.Marshal(entry)
 		logFile.Write(bytes)

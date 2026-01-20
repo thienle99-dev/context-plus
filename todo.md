@@ -221,9 +221,9 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
 
 ## 9. Code Style & Consistency
 
-- [ ] **Chuẩn hoá logging**
+- [x] **Chuẩn hoá logging**
   - Thống nhất sử dụng một logger (hiện đang dùng `slog` + logger riêng) với format/cấu trúc đồng nhất.
-- [ ] **Go style & naming**
+- [x] **Go style & naming**
   - Pass toàn bộ project qua `go vet`, `staticcheck` hoặc tương đương; fix các warning quan trọng.
-- [ ] **Documentation trong code**
+- [x] **Documentation trong code**
   - Thêm GoDoc cho các type/exported function quan trọng (`Indexer`, `ContextOptimizer`, `Store`, `Handler`, v.v.) để IDE & LSP tận dụng được tối đa.
