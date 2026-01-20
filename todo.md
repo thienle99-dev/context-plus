@@ -177,7 +177,7 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
   - Thêm metadata structured (thay vì chỉ plain text) để client dễ hiển thị:
     - Danh sách file + đoạn (line ranges) được include.
     - Điểm relevance và cấp độ compression.
-- [ ] **Caching cho query lặp lại**
+- [x] **Caching cho query lặp lại**
   - Cache kết quả `OptimizeForQuery`/`GetRelevantContext` cho query + project trong một khoảng thời gian ngắn để tránh truy vấn DB lặp lại.
 
 ---

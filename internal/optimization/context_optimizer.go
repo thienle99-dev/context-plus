@@ -3,6 +3,7 @@ package optimization
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/context-plus/server/internal/store"
 )
@@ -13,6 +14,7 @@ type ContextOptimizer struct {
 	scorer     *RelevanceScorer
 	compressor *Compressor
 	tokenizer  *Tokenizer
+	cache      *OptimizerCache
 }
 
 func NewContextOptimizer(s *store.Store) *ContextOptimizer {
@@ -22,6 +24,7 @@ func NewContextOptimizer(s *store.Store) *ContextOptimizer {
 		scorer:     NewRelevanceScorer(s),
 		compressor: NewCompressor("moderate"),
 		tokenizer:  NewTokenizer("go"),
+		cache:      NewOptimizerCache(2 * time.Minute), // Short TTL
 	}
 }
 
@@ -57,6 +60,11 @@ func (co *ContextOptimizer) OptimizeForQuery(ctx context.Context, query string, 
 		for _, f := range files {
 			filePaths = append(filePaths, f.Path)
 		}
+	}
+
+	cacheKey := CacheKey(query, filePaths, maxTokens, level)
+	if cached, ok := co.cache.Get(cacheKey); ok {
+		return cached, nil
 	}
 
 	scores := co.scorer.ScoreFiles(ctx, query, filePaths)
@@ -105,7 +113,7 @@ func (co *ContextOptimizer) OptimizeForQuery(ctx context.Context, query string, 
 		savingsPercent = (float64(originalTokens-totalTokens) / float64(originalTokens)) * 100.0
 	}
 
-	return &OptimizedContext{
+	result := &OptimizedContext{
 		Context:           joinContext(contextParts),
 		OriginalTokens:    originalTokens,
 		OptimizedTokens:   totalTokens,
@@ -114,7 +122,10 @@ func (co *ContextOptimizer) OptimizeForQuery(ctx context.Context, query string, 
 		FilesExcluded:     excluded,
 		OptimizationLevel: co.compressor.level,
 		Detail:            details,
-	}, nil
+	}
+
+	co.cache.Set(cacheKey, result)
+	return result, nil
 }
 
 func (co *ContextOptimizer) GetRelevantContext(ctx context.Context, query string, maxTokens int) (*OptimizedContext, error) {
