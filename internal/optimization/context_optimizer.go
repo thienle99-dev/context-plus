@@ -26,13 +26,22 @@ func NewContextOptimizer(s *store.Store) *ContextOptimizer {
 }
 
 type OptimizedContext struct {
-	Context           string   `json:"context"`
-	OriginalTokens    int      `json:"original_tokens"`
-	OptimizedTokens   int      `json:"optimized_tokens"`
-	SavingsPercent    float64  `json:"savings_percent"`
-	FilesIncluded     []string `json:"files_included"`
-	FilesExcluded     []string `json:"files_excluded"`
-	OptimizationLevel string   `json:"optimization_level"`
+	Context           string           `json:"context"`
+	OriginalTokens    int              `json:"original_tokens"`
+	OptimizedTokens   int              `json:"optimized_tokens"`
+	SavingsPercent    float64          `json:"savings_percent"`
+	FilesIncluded     []string         `json:"files_included"`
+	FilesExcluded     []string         `json:"files_excluded"`
+	OptimizationLevel string           `json:"optimization_level"`
+	Detail            []ContextDetails `json:"detail"`
+}
+
+type ContextDetails struct {
+	FilePath   string  `json:"file_path"`
+	Score      float64 `json:"score"`
+	StartLine  int     `json:"start_line"`
+	EndLine    int     `json:"end_line"`
+	TokenCount int     `json:"token_count"`
 }
 
 func (co *ContextOptimizer) OptimizeForQuery(ctx context.Context, query string, filePaths []string, maxTokens int, level string) (*OptimizedContext, error) {
@@ -56,6 +65,7 @@ func (co *ContextOptimizer) OptimizeForQuery(ctx context.Context, query string, 
 	totalTokens := 0
 	var included []string
 	var excluded []string
+	var details []ContextDetails
 
 	for _, score := range scores {
 		if score.Score < 0.1 {
@@ -81,6 +91,12 @@ func (co *ContextOptimizer) OptimizeForQuery(ctx context.Context, query string, 
 			score.FilePath, score.Score, compressed.CompressedCode))
 		totalTokens += estimate.TokenCount
 		included = append(included, score.FilePath)
+
+		details = append(details, ContextDetails{
+			FilePath:   score.FilePath,
+			Score:      score.Score,
+			TokenCount: estimate.TokenCount,
+		})
 	}
 
 	originalTokens := co.estimateOriginalTokens(ctx, included)
@@ -97,6 +113,7 @@ func (co *ContextOptimizer) OptimizeForQuery(ctx context.Context, query string, 
 		FilesIncluded:     included,
 		FilesExcluded:     excluded,
 		OptimizationLevel: co.compressor.level,
+		Detail:            details,
 	}, nil
 }
 

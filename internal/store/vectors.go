@@ -4,15 +4,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"fmt"
 	"sort"
+	"time"
 )
 
-type ScoredChunk struct {
-	CodeChunk
-	Score float32
-}
-
 func (s *Store) SearchCodeEmbeddings(ctx context.Context, queryVec []float32, limit int) ([]ScoredChunk, error) {
+	start := time.Now()
+	defer func() {
+		s.LogHeavyQuery("SearchCodeEmbeddings", time.Since(start).Milliseconds(), fmt.Sprintf("vec_len=%d limit=%d", len(queryVec), limit))
+	}()
+
 	chunkVecs, err := s.GetAllChunkVectors(ctx)
 	if err != nil {
 		return nil, err

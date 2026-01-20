@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -15,6 +16,8 @@ import (
 type Store struct {
 	db *sql.DB
 }
+
+var _ CoreStore = (*Store)(nil)
 
 func NewStore(dbPath string) (*Store, error) {
 	// Ensure directory exists
@@ -54,11 +57,22 @@ func (s *Store) init() error {
 		return fmt.Errorf("failed to enable foreign keys: %w", err)
 	}
 
-	_, err := s.db.Exec(schema)
-	if err != nil {
-		return fmt.Errorf("failed to init schema: %w", err)
+	if err := s.Migrate(); err != nil {
+		return fmt.Errorf("migration failed: %w", err)
 	}
+
 	return nil
+}
+
+// LogHeavyQuery logs slow queries
+func (s *Store) LogHeavyQuery(queryType string, duration int64, extra string) {
+	// Only log if duration > threshold (e.g. 100ms)
+	if duration > 100 {
+		// slog.Warn("Heavy query detected", "type", queryType, "duration_ms", duration, "extra", extra)
+		// For now simple print or structured log if logger available.
+		// Since we don't have logger in Store, we might need to inject it or use global/std log.
+		fmt.Printf("[Store WARN] Heavy query %s took %dms. %s\n", queryType, duration, extra)
+	}
 }
 
 func (s *Store) Close() error {
@@ -180,6 +194,11 @@ func (s *Store) ReplaceChunks(ctx context.Context, path string, chunks []CodeChu
 
 // SearchChunks performs a simple text search (LIKE)
 func (s *Store) SearchChunks(ctx context.Context, query string, limit int) ([]CodeChunk, error) {
+	start := time.Now()
+	defer func() {
+		s.LogHeavyQuery("SearchChunks", time.Since(start).Milliseconds(), "q="+query)
+	}()
+
 	rows, err := s.db.QueryContext(ctx, `SELECT file_path, start_line, end_line, text FROM chunks WHERE text LIKE ? LIMIT ?`, "%"+query+"%", limit)
 	if err != nil {
 		return nil, err
@@ -392,6 +411,11 @@ func (s *Store) GetSymbolByNameAndFile(ctx context.Context, name, filePath strin
 }
 
 func (s *Store) GetAllReferencesToSymbol(ctx context.Context, symbolName string) ([]ReferenceWithContext, error) {
+	start := time.Now()
+	defer func() {
+		s.LogHeavyQuery("GetAllReferencesToSymbol", time.Since(start).Milliseconds(), "sym="+symbolName)
+	}()
+
 	query := `
 		SELECT 
 			r.id, r.source_symbol_id, r.target_symbol_id, r.file_path, r.line, r.kind,

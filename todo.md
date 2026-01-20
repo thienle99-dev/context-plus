@@ -151,29 +151,29 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
 
 ## 4. Store & Database Layer (`internal/store`)
 
-- [ ] **Abstraction & interface hoá**
+- [x] **Abstraction & interface hoá**
   - Định nghĩa interface `Store`/`ReadStore`/`WriteStore` để:
     - Dễ mock trong test (không cần SQLite thật).
     - Dễ thay driver (hoặc backend khác) trong tương lai.
-- [ ] **Tối ưu transaction & lỗi SQLite**
+- [x] **Tối ưu transaction & lỗi SQLite**
   - Rà soát lại tất cả chỗ dùng transaction (`ReplaceChunks`, symbol/ref ops) để:
     - Đảm bảo `defer Rollback` + `Commit` được kiểm tra lỗi.
     - Log rõ ràng khi conflict/busy.
-- [ ] **Observability cho query nặng**
+- [x] **Observability cho query nặng**
   - Thêm logging (hoặc metrics hook) cho các truy vấn “nặng”: search, similarity, dependency graph.
-- [ ] **Schema migration strategy**
+- [x] **Schema migration strategy**
   - Thiết kế cơ chế versioning schema (migrations) khi mở rộng feature trong tương lai.
 
 ---
 
 ## 5. Context Optimization & Embeddings (`internal/optimization`, `internal/embeddings`)
 
-- [ ] **Cấu hình Embedder linh hoạt**
+- [x] **Cấu hình Embedder linh hoạt**
   - Gom cấu hình OpenAI/khác vào một `config` rõ ràng (model, timeout, batch size, rate-limiting).
   - Cho phép chọn `noop` embedder vs. real embedder qua config/project-level setting.
-- [ ] **Tokenization đa ngôn ngữ**
+- [x] **Tokenization đa ngôn ngữ**
   - Mở rộng `Tokenizer` để support language khác ngoài Go (TS/JS/Python/Rust) hoặc cho phép chọn tokenizer theo file.
-- [ ] **Chi tiết hoá output context**
+- [x] **Chi tiết hoá output context**
   - Thêm metadata structured (thay vì chỉ plain text) để client dễ hiển thị:
     - Danh sách file + đoạn (line ranges) được include.
     - Điểm relevance và cấp độ compression.

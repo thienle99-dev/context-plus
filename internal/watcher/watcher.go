@@ -1,6 +1,7 @@
 package watcher
 
 import (
+	"context"
 	"log"
 	"os"
 	"path/filepath"
@@ -109,10 +110,11 @@ func (w *Watcher) handleEvent(event fsnotify.Event) {
 		w.fw.Add(path)
 	}
 
+	ctx := context.Background() // Is this safe? Yes, watcher is background.
 	if event.Op&fsnotify.Remove == fsnotify.Remove || event.Op&fsnotify.Rename == fsnotify.Rename {
-		w.indexer.RemoveFile(path)
+		w.indexer.RemoveFile(ctx, path)
 	} else if event.Op&fsnotify.Write == fsnotify.Write || event.Op&fsnotify.Create == fsnotify.Create {
-		w.indexer.UpdateFile(path)
+		w.indexer.UpdateFile(ctx, path)
 	}
 }
 

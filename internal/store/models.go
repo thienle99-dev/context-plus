@@ -1,6 +1,8 @@
 package store
 
-import "database/sql"
+import (
+	"database/sql"
+)
 
 type FileMeta struct {
 	Path            string
@@ -19,6 +21,11 @@ type CodeChunk struct {
 	EndLine   int
 	Text      string
 	Vector    []float32 `json:"-"` // Embedding vector
+}
+
+type ScoredChunk struct {
+	CodeChunk
+	Score float32
 }
 
 type Symbol struct {
