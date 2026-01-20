@@ -148,3 +148,39 @@ func (m *Manager) ListProjects() []string {
 	}
 	return projects
 }
+
+// Close gracefully shuts down all projects
+func (m *Manager) Close() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	for id, p := range m.projects {
+		// Close indexer
+		if p.Indexer != nil {
+			p.Indexer.Close()
+		}
+
+		// Close watcher
+		if p.Watcher != nil {
+			p.Watcher.Close()
+		}
+
+		// Close LSP (if it had a Close method)
+		// if p.LSP != nil {
+		// 	p.LSP.Close()
+		// }
+
+		// Close store
+		if p.Store != nil {
+			if err := p.Store.Close(); err != nil {
+				// Log error but continue closing other projects
+				fmt.Printf("Error closing store for project %s: %v\n", id, err)
+			}
+		}
+	}
+
+	// Clear projects map
+	m.projects = make(map[string]*Project)
+
+	return nil
+}

@@ -1,5 +1,9 @@
 # Context Plus MCP Server
 
+![Version](https://img.shields.io/badge/version-0.1.0-blue.svg)
+![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Go](https://img.shields.io/badge/go-1.24+-00ADD8.svg)
+
 Context Plus is an advanced **Project Intelligence Engine** built as a Model Context Protocol (MCP) server. It empowers AI assistants to better understand, navigate, and analyze your codebase through deep indexing and structural context.
 
 ## 🚀 Features
@@ -168,13 +172,11 @@ You can expose this MCP server to **Antigravity / Codex** as a skill.
 ### Token Optimization Tips
 
 - **Set appropriate budgets:**
-
   - Quick questions: 1000-2000 tokens
   - Detailed analysis: 3000-5000 tokens
   - Comprehensive: 8000-10000 tokens
 
 - **Use compression levels:**
-
   - `minimal` (20-30% savings) - Remove comments
   - `moderate` (40-50% savings) - + normalize whitespace
   - `aggressive` (60-70% savings) - + remove debug code

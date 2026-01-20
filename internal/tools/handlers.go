@@ -173,4 +173,5 @@ func (h *Handler) registerEfficiencyTools(s ToolRegistrar) {
 func (h *Handler) registerTelemetryTools(s ToolRegistrar) {
 	s.AddTool(h.getAgentMetricsTool(), h.HandleGetAgentMetrics)
 	s.AddTool(h.generateRulesFromToolsTool(), h.HandleGenerateRulesFromTools)
+	s.AddTool(h.getServerStatusTool(), h.HandleGetServerStatus)
 }

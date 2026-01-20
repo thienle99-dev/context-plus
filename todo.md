@@ -264,22 +264,22 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
 
 ## 11. Production Hardening & Operational Readiness
 
-- [ ] **Config Profiles (dev/local/prod)**
+- [x] **Config Profiles (dev/local/prod)**
   - Thiết kế cơ chế cấu hình profile (ENV/flag) phân biệt: log level, bật/tắt dashboard, bật/tắt security scan mặc định.
-  - Đảm bảo khi chạy ở chế độ \"prod\" mọi đường đi nguy hiểm (public dashboard, debug endpoints) đều off by default.
+  - Đảm bảo khi chạy ở chế độ "prod" mọi đường đi nguy hiểm (public dashboard, debug endpoints) đều off by default.
 
-- [ ] **Graceful Shutdown**
+- [x] **Graceful Shutdown**
   - Đảm bảo khi process bị dừng (SIGINT/SIGTERM) thì:
     - Đóng `Store` và DB connection an toàn.
     - Dừng indexer workers, watcher, LSP client, git integration một cách clean.
   - Thêm test/integration đơn giản (start → work → shutdown) để tránh leak handle/goroutine.
 
-- [ ] **Server Status & Health Tools**
+- [x] **Server Status & Health Tools**
   - Thêm tool `get_server_status` hoặc HTTP endpoint nhẹ:
     - Trả về: version, uptime, số project active, indexer queue length, trạng thái DB.
-  - Dùng để nhanh chóng kiểm tra Context Plus \"khỏe\" hay không khi client gặp lỗi.
+  - Dùng để nhanh chóng kiểm tra Context Plus "khỏe" hay không khi client gặp lỗi.
 
-- [ ] **Versioning & Changelog**
+- [x] **Versioning & Changelog**
   - Gắn `version` (semver) vào:
     - Output của `get_server_status` và/hoặc `get_agent_metrics`.
     - README (badge version) và `CHANGELOG.md` cho các thay đổi lớn.
