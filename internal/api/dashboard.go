@@ -428,6 +428,9 @@ const dashboardHTML = `<!DOCTYPE html>
                 const metrics = ref({});
                 const todos = ref([]);
                 const logs = ref([]);
+                const auditLogs = ref([]);
+                const logFilter = ref('');
+                const logLevel = ref('');
                 
                 // Code Browser State
                 const rawFiles = ref([]);
@@ -448,6 +451,7 @@ const dashboardHTML = `<!DOCTYPE html>
                 const getFileName = (path) => path.split(/[\\\\/]/).pop();
                 const formatPath = (path) => path.length > 40 ? '...'+path.slice(-37) : path;
                 const formatNumber = (n) => (n||0).toLocaleString();
+                const formatTime = (t) => new Date(t).toLocaleTimeString();
 
                 // Actions
                 const loadProject = async () => {
@@ -457,7 +461,7 @@ const dashboardHTML = `<!DOCTYPE html>
                     metrics.value = {};
                     rawFiles.value = [];
                     
-                    await Promise.all([fetchMetrics(), fetchFiles(), fetchTodos()]);
+                    await Promise.all([fetchMetrics(), fetchFiles(), fetchTodos(), loadAuditLogs()]);
                     if(view.value === 'dashboard') {
                         renderDependencyGraph();
                         renderHeatmap();
@@ -559,6 +563,36 @@ const dashboardHTML = `<!DOCTYPE html>
                         } catch(e) {}
                         isSearching.value = false;
                     }, 300);
+                };
+
+                const loadLogs = async () => {
+                    try {
+                        let url = '/api/logs?limit=50';
+                        if (logFilter.value) url += '&q=' + encodeURIComponent(logFilter.value);
+                        if (logLevel.value) url += '&level=' + logLevel.value;
+                        
+                        const res = await fetch(url);
+                        if (res.ok) {
+                            const data = await res.json();
+                            logs.value = data.logs || [];
+                        }
+                    } catch(e) {}
+                };
+
+                let debounceTimer;
+                const debounceLoadLogs = () => {
+                    clearTimeout(debounceTimer);
+                    debounceTimer = setTimeout(loadLogs, 300);
+                };
+
+                const loadAuditLogs = async () => {
+                    try {
+                        const res = await fetch('/api/audit?limit=50');
+                        if (res.ok) {
+                            const data = await res.json();
+                            auditLogs.value = data.logs || [];
+                        }
+                    } catch(e) {}
                 };
 
                 // Charts & Visualizations
@@ -672,11 +706,14 @@ const dashboardHTML = `<!DOCTYPE html>
                     if (projectId.value) {
                        loadProject();
                     }
+                    loadLogs();
+                    loadAuditLogs();
                 });
 
                 return {
-                    view, projectId, projects, loading, connected, metrics, todos,
-                    loadProject, formatNumber,
+                    view, projectId, projects, loading, connected, metrics, todos, logs, auditLogs,
+                    logFilter, logLevel, loadLogs, debounceLoadLogs, loadAuditLogs,
+                    loadProject, formatNumber, formatTime,
                     // Code Browser
                     fileTree, openFiles, activeFile, activeFileContent, openFile, closeFile, getFileName,
                     // Search

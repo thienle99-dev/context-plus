@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -24,15 +25,15 @@ func NewCheckpointService(s *store.Store, ai *embeddings.OpenAIEmbedder, g *git.
 	}
 }
 
-func (s *CheckpointService) RunCheckpoint(projectID string, rootPath string, limit int) (string, error) {
+func (s *CheckpointService) RunCheckpoint(ctx context.Context, projectID string, rootPath string, limit int) (string, error) {
 	// 1. Ingest new commits
-	commits, err := s.ingestor.IngestNewCommits(projectID, limit)
+	commits, err := s.ingestor.IngestNewCommits(ctx, projectID, limit)
 	if err != nil {
 		return "", err
 	}
 
 	// 1b. Ingest artifacts (docs, workflows)
-	artifacts, err := s.ingestor.IngestArtifacts(projectID, rootPath)
+	artifacts, err := s.ingestor.IngestArtifacts(ctx, projectID, rootPath)
 	if err != nil {
 		return "", err
 	}
@@ -43,7 +44,7 @@ func (s *CheckpointService) RunCheckpoint(projectID string, rootPath string, lim
 
 	// 2. Create session
 	sessionID := uuid.New().String()
-	err = s.store.CreateSession(store.MemorySession{
+	err = s.store.CreateSession(ctx, store.MemorySession{
 		ID:          sessionID,
 		ProjectPath: rootPath,
 		SessionName: "Auto-Checkpoint-" + time.Now().Format("2006-01-02"),
@@ -74,7 +75,7 @@ func (s *CheckpointService) RunCheckpoint(projectID string, rootPath string, lim
 			saved = append(saved, *processed)
 			// Update hash in kv
 			key := fmt.Sprintf("artifact_hash_%s_%s", projectID, art.Path)
-			s.store.SetMemory(key, art.Hash, "system")
+			s.store.SetMemory(ctx, key, art.Hash, "system")
 		}
 	}
 
@@ -83,7 +84,7 @@ func (s *CheckpointService) RunCheckpoint(projectID string, rootPath string, lim
 
 	// 5. Update last indexed commit
 	if len(commits) > 0 {
-		s.store.SetMemory("last_indexed_commit_"+projectID, commits[0].Hash, "system")
+		s.store.SetMemory(ctx, "last_indexed_commit_"+projectID, commits[0].Hash, "system")
 	}
 
 	return fmt.Sprintf("Checkpoint complete. Processed %d commits and %d artifacts into Session %s.", len(commits), len(artifacts), sessionID), nil

@@ -309,6 +309,10 @@ func isCodeFile(path string) bool {
 
 func extractPackagePath(filePath string) string {
 	dir := filepath.Dir(filePath)
+	if dir == "." || dir == "/" || dir == string(filepath.Separator) {
+		return ""
+	}
+
 	parts := strings.Split(dir, string(filepath.Separator))
 
 	for i := len(parts) - 1; i >= 0; i-- {
@@ -319,7 +323,7 @@ func extractPackagePath(filePath string) string {
 		}
 	}
 
-	if len(parts) > 0 {
+	if len(parts) > 0 && parts[0] != "." {
 		return parts[len(parts)-1]
 	}
 

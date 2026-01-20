@@ -46,7 +46,7 @@ func (h *Handler) HandleStoreMemory(ctx context.Context, req *mcp.CallToolReques
 		return nil, err
 	}
 
-	if err := p.Store.SetMemory(args.Key, args.Value, args.Category); err != nil {
+	if err := p.Store.SetMemory(ctx, args.Key, args.Value, args.Category); err != nil {
 		return nil, err
 	}
 
@@ -82,7 +82,7 @@ func (h *Handler) HandleRetrieveMemory(ctx context.Context, req *mcp.CallToolReq
 		return nil, err
 	}
 
-	m, err := p.Store.GetMemory(args.Key)
+	m, err := p.Store.GetMemory(ctx, args.Key)
 	if err != nil {
 		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "Memory not found."}}}, nil
 	}
@@ -120,7 +120,7 @@ func (h *Handler) HandleSearchMemory(ctx context.Context, req *mcp.CallToolReque
 		return nil, err
 	}
 
-	res, err := p.Store.SearchMemory(args.Query)
+	res, err := p.Store.SearchMemory(ctx, args.Query)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +175,7 @@ func (h *Handler) HandleLogDecision(ctx context.Context, req *mcp.CallToolReques
 		Date:         time.Now().Unix(),
 	}
 
-	if err := p.Store.LogDecision(rec); err != nil {
+	if err := p.Store.LogDecision(ctx, rec); err != nil {
 		return nil, err
 	}
 
@@ -209,7 +209,7 @@ func (h *Handler) HandleGetDecisionLog(ctx context.Context, req *mcp.CallToolReq
 		return nil, err
 	}
 
-	res, err := p.Store.GetDecisions()
+	res, err := p.Store.GetDecisions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -268,7 +268,13 @@ func (h *Handler) HandleSearchAdvancedMemory(ctx context.Context, req *mcp.CallT
 		queryVec, _ = h.Embedder.Embed(args.Query)
 	}
 
-	res, err := p.Store.SearchObservations(p.RootPath, args.Query, queryVec, args.Limit)
+	var res []store.Observation
+	if queryVec != nil {
+		res, err = p.Store.SearchSemanticObservations(ctx, queryVec, args.Limit)
+	} else {
+		res, err = p.Store.SearchObservations(ctx, args.Query, args.Limit)
+	}
+
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +318,7 @@ func (h *Handler) HandleGetProjectTimeline(ctx context.Context, req *mcp.CallToo
 		return nil, err
 	}
 
-	res, err := p.Store.GetObservationsBySession(args.SessionID)
+	res, err := p.Store.GetObservationsBySession(ctx, args.SessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -371,7 +377,7 @@ func (h *Handler) HandleCheckpointMemory(ctx context.Context, req *mcp.CallToolR
 
 	// Note: using p.ID or args.ProjectID here?
 	// If args.ProjectID was empty, p.ID contains the resolved one.
-	msg, err := service.RunCheckpoint(p.ID, p.RootPath, args.Limit)
+	msg, err := service.RunCheckpoint(ctx, p.ID, p.RootPath, args.Limit)
 	if err != nil {
 		return nil, err
 	}

@@ -16,15 +16,58 @@ type AuditEntry struct {
 	Details   interface{} `json:"details,omitempty"`
 }
 
-var logFile *os.File
+var (
+	logFile *os.File
+	logPath string
+)
 
-func Init(logPath string) error {
-	f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+func Init(path string) error {
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
 		return err
 	}
 	logFile = f
+	logPath = path
 	return nil
+}
+
+func ReadLogs(limit int) ([]AuditEntry, error) {
+	if logPath == "" {
+		return nil, nil
+	}
+
+	f, err := os.Open(logPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return []AuditEntry{}, nil
+		}
+		return nil, err
+	}
+	defer f.Close()
+
+	// Read backwards or just read all and take last N?
+	// For simplicity, read all and take last N.
+	// In production, we'd want to read from end.
+	var entries []AuditEntry
+	decoder := json.NewDecoder(f)
+	for decoder.More() {
+		var entry AuditEntry
+		if err := decoder.Decode(&entry); err != nil {
+			continue // Skip malformed lines
+		}
+		entries = append(entries, entry)
+	}
+
+	if limit > 0 && len(entries) > limit {
+		entries = entries[len(entries)-limit:]
+	}
+
+	// Reverse to show newest first
+	for i, j := 0, len(entries)-1; i < j; i, j = i+1, j-1 {
+		entries[i], entries[j] = entries[j], entries[i]
+	}
+
+	return entries, nil
 }
 
 func Log(projectID, op string, details interface{}) {

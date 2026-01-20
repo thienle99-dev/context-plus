@@ -207,11 +207,11 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
 
 ## 8. Testing, DX & Tooling
 
-- [ ] **Test matrix tối thiểu**
+- [x] **Test matrix tối thiểu**
   - Thiết lập bộ test chính: unit test cho `indexer`, `optimization`, `analysis`, `security`, `tools handlers`.
-- [ ] **Fake workspace & sample projects**
+- [x] **Fake workspace & sample projects**
   - Tạo một vài sample project nhỏ (Go, TS/JS, mixed) để dùng làm fixture cho test & demo.
-- [ ] **CLI/Dashboard UX**
+- [x] **CLI/Dashboard UX**
   - Cải thiện dashboard:
     - Live logs panel (đã có trong `task.md` nhưng cần chi tiết hoá UX).
     - Bộ filter/search cho logs, stats, graph.

@@ -3,8 +3,10 @@ package api
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/context-plus/server/internal/audit"
 	"github.com/context-plus/server/internal/logger"
 )
 
@@ -40,7 +42,10 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	logs := logger.GetLogger().GetRecentLogs(limit)
+	search := r.URL.Query().Get("q")
+	level := r.URL.Query().Get("level")
+
+	logs := logger.GetLogger().GetRecentLogs(limit * 2) // Fetch more to filter
 
 	// Format logs for JSON
 	type FormattedLog struct {
@@ -50,21 +55,73 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 		Context   map[string]interface{} `json:"context,omitempty"`
 	}
 
-	formatted := make([]FormattedLog, len(logs))
+	var formatted []FormattedLog
 	levelNames := []string{"DEBUG", "INFO", "WARN", "ERROR"}
 
-	for i, log := range logs {
-		formatted[i] = FormattedLog{
+	for _, log := range logs {
+		lvlName := levelNames[log.Level]
+
+		// Filter by Level
+		if level != "" && lvlName != level {
+			continue
+		}
+
+		// Filter by Search Query
+		if search != "" {
+			match := false
+			if strings.Contains(strings.ToLower(log.Message), strings.ToLower(search)) {
+				match = true
+			}
+			// Search in context
+			if !match {
+				for _, v := range log.Context {
+					if str, ok := v.(string); ok && strings.Contains(strings.ToLower(str), strings.ToLower(search)) {
+						match = true
+						break
+					}
+				}
+			}
+			if !match {
+				continue
+			}
+		}
+
+		formatted = append(formatted, FormattedLog{
 			Timestamp: log.Timestamp.Format(time.RFC3339),
-			Level:     levelNames[log.Level],
+			Level:     lvlName,
 			Message:   log.Message,
 			Context:   log.Context,
+		})
+
+		if len(formatted) >= limit {
+			break
 		}
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"count": len(formatted),
 		"logs":  formatted,
+	}, getReqID(r))
+}
+
+func (s *Server) handleAuditLogs(w http.ResponseWriter, r *http.Request) {
+	limitStr := r.URL.Query().Get("limit")
+	limit := 100
+	if limitStr != "" {
+		if l, err := strconv.Atoi(limitStr); err == nil {
+			limit = l
+		}
+	}
+
+	logs, err := audit.ReadLogs(limit)
+	if err != nil {
+		http.Error(w, "Failed to read audit logs", http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"count": len(logs),
+		"logs":  logs,
 	}, getReqID(r))
 }
 

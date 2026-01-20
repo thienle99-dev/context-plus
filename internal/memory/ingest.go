@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"context"
 	"fmt"
 
 	"crypto/sha256"
@@ -27,10 +28,10 @@ func NewIngestor(s *store.Store, g *git.GitClient) *Ingestor {
 	return &Ingestor{store: s, git: g}
 }
 
-func (i *Ingestor) IngestNewCommits(projectID string, limit int) ([]git.CommitInfo, error) {
+func (i *Ingestor) IngestNewCommits(ctx context.Context, projectID string, limit int) ([]git.CommitInfo, error) {
 	// 1. Get last indexed commit from store
 	lastCommitKey := fmt.Sprintf("last_indexed_commit_%s", projectID)
-	lastEntry, err := i.store.GetMemory(lastCommitKey)
+	lastEntry, err := i.store.GetMemory(ctx, lastCommitKey)
 	lastHash := ""
 	if err == nil && lastEntry != nil {
 		lastHash = lastEntry.Value
@@ -57,7 +58,7 @@ func (i *Ingestor) GetRawCommitMemory(hash string) (string, error) {
 	return i.git.GetCommitDiff(hash)
 }
 
-func (i *Ingestor) IngestArtifacts(projectID string, projectPath string) ([]ArtifactInfo, error) {
+func (i *Ingestor) IngestArtifacts(ctx context.Context, projectID string, projectPath string) ([]ArtifactInfo, error) {
 	var artifacts []ArtifactInfo
 	dirs := []string{"docs", ".agent/workflows", ".agent/notes"}
 
@@ -82,7 +83,7 @@ func (i *Ingestor) IngestArtifacts(projectID string, projectPath string) ([]Arti
 
 			// Check if changed
 			key := fmt.Sprintf("artifact_hash_%s_%s", projectID, relPath)
-			lastEntry, _ := i.store.GetMemory(key)
+			lastEntry, _ := i.store.GetMemory(ctx, key)
 			if lastEntry != nil && lastEntry.Value == hash {
 				return nil
 			}

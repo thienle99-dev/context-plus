@@ -64,6 +64,7 @@ func (s *Server) Start() error {
 
 	// Logs
 	mux.HandleFunc("/api/logs", s.handleLogs)
+	mux.HandleFunc("/api/audit", s.handleAuditLogs)
 
 	// Stats
 	mux.HandleFunc("/api/stats", s.handleStats)

@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -82,7 +83,7 @@ Return ONLY a JSON object with keys: type, title, narrative, tags (array of stri
 	}
 
 	// 4. Save to store
-	if err := p.store.InsertObservation(*obs); err != nil {
+	if err := p.store.StoreObservation(context.TODO(), *obs); err != nil {
 		return nil, err
 	}
 
@@ -137,7 +138,7 @@ Return ONLY a JSON object with keys: type (set as 'artifact'), title, narrative,
 		TokenCount: tokens,
 	}
 
-	if err := p.store.InsertObservation(*obs); err != nil {
+	if err := p.store.StoreObservation(context.TODO(), *obs); err != nil {
 		return nil, err
 	}
 
