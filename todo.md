@@ -251,11 +251,11 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
     - Khi nào dùng `get_relevant_context` vs `optimize_context_for_query`.
     - Khi nào nên batch vs multi-file vs parallel search.
 
-- [ ] **Robustness & Fallbacks**
+- [x] **Robustness & Fallbacks**
   - Đảm bảo các tools meta có error model thống nhất: `{code, message, hint}`.
   - Thêm fallback hợp lý khi embedder/LSP/git không khả dụng (reduced mode nhưng vẫn trả lời được).
 
-- [ ] **Auto-sync Rules & Docs**
+- [x] **Auto-sync Rules & Docs**
   - Xây tool `generate_rules_from_tools`:
     - Đọc danh sách tools từ `internal/tools` → generate/update các file trong `rules/` và snippet `.cursorrules`.
   - Giảm nguy cơ lệch giữa code thực tế và hướng dẫn cho agent.
