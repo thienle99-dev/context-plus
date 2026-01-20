@@ -74,7 +74,7 @@ func main() {
 	}
 
 	// Start HTTP API server in background
-	apiServer := api.NewServer(manager, *apiPort)
+	apiServer := api.NewServer(manager, handler, *apiPort)
 	go func() {
 		logger.Info("Starting HTTP API server", map[string]interface{}{"port": *apiPort})
 		if err := apiServer.Start(); err != nil {

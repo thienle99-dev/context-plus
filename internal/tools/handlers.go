@@ -6,6 +6,20 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+// ToolRegistrar abstracts the tool registration process
+type ToolRegistrar interface {
+	AddTool(tool *mcp.Tool, handler mcp.ToolHandler)
+}
+
+// ToolCollector collects tools into a slice
+type ToolCollector struct {
+	Tools []*mcp.Tool
+}
+
+func (tc *ToolCollector) AddTool(tool *mcp.Tool, handler mcp.ToolHandler) {
+	tc.Tools = append(tc.Tools, tool)
+}
+
 type Handler struct {
 	Manager  *workspace.Manager
 	Embedder embeddings.Embedder
@@ -16,7 +30,8 @@ func NewHandler(m *workspace.Manager) *Handler {
 }
 
 // RegisterTools registers all tools with the server
-func (h *Handler) RegisterTools(s *mcp.Server) {
+// RegisterTools registers all tools with the server
+func (h *Handler) RegisterTools(s ToolRegistrar) {
 	h.registerCoreTools(s)
 	h.registerEfficiencyTools(s)
 	h.registerGraphTools(s)
@@ -31,7 +46,14 @@ func (h *Handler) RegisterTools(s *mcp.Server) {
 	h.registerMemoryTools(s)
 }
 
-func (h *Handler) registerCoreTools(s *mcp.Server) {
+// GetTools returns a list of all available tools
+func (h *Handler) GetTools() []*mcp.Tool {
+	collector := &ToolCollector{}
+	h.RegisterTools(collector)
+	return collector.Tools
+}
+
+func (h *Handler) registerCoreTools(s ToolRegistrar) {
 	s.AddTool(h.initIndexTool(), h.HandleInitIndex)
 	// Alias for project init
 	initProject := h.initIndexTool()
@@ -44,7 +66,7 @@ func (h *Handler) registerCoreTools(s *mcp.Server) {
 	s.AddTool(h.getArchitectureMapTool(), h.HandleGetArchitectureMap)
 }
 
-func (h *Handler) registerGraphTools(s *mcp.Server) {
+func (h *Handler) registerGraphTools(s ToolRegistrar) {
 	s.AddTool(h.getCallGraphTool(), h.HandleGetCallGraph)
 	s.AddTool(h.getReverseCallGraphTool(), h.HandleGetReverseCallGraph)
 	s.AddTool(h.getImportGraphTool(), h.HandleGetImportGraph)
@@ -54,13 +76,13 @@ func (h *Handler) registerGraphTools(s *mcp.Server) {
 	s.AddTool(h.getTypeHierarchyTool(), h.HandleGetTypeHierarchy)
 }
 
-func (h *Handler) registerDependencyTools(s *mcp.Server) {
+func (h *Handler) registerDependencyTools(s ToolRegistrar) {
 	s.AddTool(h.analyzeUnusedImportsTool(), h.HandleAnalyzeUnusedImports)
 	s.AddTool(h.detectCircularDependenciesTool(), h.HandleDetectCircularDependencies)
 	s.AddTool(h.getDependencyImpactTool(), h.HandleGetDependencyImpact)
 }
 
-func (h *Handler) registerHistoryTools(s *mcp.Server) {
+func (h *Handler) registerHistoryTools(s ToolRegistrar) {
 	s.AddTool(h.analyzeGitHistoryTool(), h.HandleAnalyzeGitHistory)
 	s.AddTool(h.getFileBlameTool(), h.HandleGetFileBlame)
 	s.AddTool(h.getCommitImpactTool(), h.HandleGetCommitImpact)
@@ -69,25 +91,25 @@ func (h *Handler) registerHistoryTools(s *mcp.Server) {
 	s.AddTool(h.getChangeLogTool(), h.HandleGetChangeLog)
 }
 
-func (h *Handler) registerMetricTools(s *mcp.Server) {
+func (h *Handler) registerMetricTools(s ToolRegistrar) {
 	s.AddTool(h.getCodeMetricsTool(), h.HandleGetCodeMetrics)
 	s.AddTool(h.findSimilarCodeTool(), h.HandleFindSimilarCode)
 	s.AddTool(h.getCloneGroupsTool(), h.HandleGetCloneGroups)
 	s.AddTool(h.suggestRefactoringTool(), h.HandleSuggestRefactoring)
 }
 
-func (h *Handler) registerCoverageTools(s *mcp.Server) {
+func (h *Handler) registerCoverageTools(s ToolRegistrar) {
 	s.AddTool(h.importCoverageReportTool(), h.HandleImportCoverageReport)
 	s.AddTool(h.getTestCoverageTool(), h.HandleGetTestCoverage)
 	s.AddTool(h.findUntestedFunctionsTool(), h.HandleFindUntestedFunctions)
 	s.AddTool(h.mapTestsToSourceTool(), h.HandleMapTestsToSource)
 }
 
-func (h *Handler) registerSecurityTools(s *mcp.Server) {
+func (h *Handler) registerSecurityTools(s ToolRegistrar) {
 	s.AddTool(h.scanCodeTool(), h.HandleScanCode)
 }
 
-func (h *Handler) registerContextTools(s *mcp.Server) {
+func (h *Handler) registerContextTools(s ToolRegistrar) {
 	s.AddTool(h.summarizeCodebaseTool(), h.HandleSummarizeCodebase)
 	s.AddTool(h.getRelevantContextTool(), h.HandleGetRelevantContext)
 	s.AddTool(h.optimizeContextForQueryTool(), h.HandleOptimizeContextForQuery)
@@ -95,13 +117,13 @@ func (h *Handler) registerContextTools(s *mcp.Server) {
 	s.AddTool(h.estimateTokenCostTool(), h.HandleEstimateTokenCost)
 }
 
-func (h *Handler) registerEditTools(s *mcp.Server) {
+func (h *Handler) registerEditTools(s ToolRegistrar) {
 	s.AddTool(h.editFileTool(), h.HandleEditFile)
 	s.AddTool(h.applyPatchTool(), h.HandleApplyPatch)
 	s.AddTool(h.previewPatchTool(), h.HandlePreviewPatch)
 }
 
-func (h *Handler) registerExecutionTools(s *mcp.Server) {
+func (h *Handler) registerExecutionTools(s ToolRegistrar) {
 	s.AddTool(h.runTestsTool(), h.HandleRunTests)
 	s.AddTool(h.runLinterTool(), h.HandleRunLinter)
 	s.AddTool(h.getDiagnosticsTool(), h.HandleGetDiagnostics)
@@ -110,7 +132,7 @@ func (h *Handler) registerExecutionTools(s *mcp.Server) {
 	s.AddTool(h.getCompletionsTool(), h.HandleGetCompletions)
 }
 
-func (h *Handler) registerMemoryTools(s *mcp.Server) {
+func (h *Handler) registerMemoryTools(s ToolRegistrar) {
 	s.AddTool(h.checkpointMemoryTool(), h.HandleCheckpointMemory)
 	s.AddTool(h.searchAdvancedMemoryTool(), h.HandleSearchAdvancedMemory)
 	s.AddTool(h.getProjectTimelineTool(), h.HandleGetProjectTimeline)
@@ -121,7 +143,7 @@ func (h *Handler) registerMemoryTools(s *mcp.Server) {
 	s.AddTool(h.getDecisionLogTool(), h.HandleGetDecisionLog)
 }
 
-func (h *Handler) registerEfficiencyTools(s *mcp.Server) {
+func (h *Handler) registerEfficiencyTools(s ToolRegistrar) {
 	s.AddTool(h.batchExecuteToolsTool(), h.HandleBatchExecuteTools)
 	s.AddTool(h.suggestNextToolsTool(), h.HandleSuggestNextTools)
 	s.AddTool(h.getToolStatusTool(), h.HandleGetToolStatus)

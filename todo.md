@@ -23,12 +23,12 @@ Tài liệu này tập trung vào **enhance & refactor** cho codebase hiện t�
 - [x] **Tách nhỏ `server.go`**
   - Tách handler theo domain: `projects`, `files/symbols`, `metrics/graph/search`, `logs/stats`.
   - Đảm bảo routing rõ ràng, dễ tìm (ví dụ: `projects.go`, `metrics.go`, ...).
-- [ ] **Đồng bộ HTTP `/api/tools` với MCP tools**
+- [x] **Đồng bộ HTTP `/api/tools` với MCP tools**
   - Tạo nguồn dữ liệu chung (hoặc auto-generate) để danh sách tools trong HTTP API không bị lệch so với `internal/tools`.
-- [ ] **Quan sát & debug**
+- [x] **Quan sát & debug**
   - Thêm request logging (method, path, duration, status code, project_id).
   - Gắn `request_id` vào log & response để trace end-to-end.
-- [ ] **Security cơ bản cho API**
+- [x] **Security cơ bản cho API**
   - Thiết kế cơ chế auth cho HTTP API (API key/JWT) thống nhất với mục tiêu trong `task.md`.
   - Cấu hình CORS chặt hơn, cho phép custom origin/headers qua config thay vì `*`.
 

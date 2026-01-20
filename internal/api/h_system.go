@@ -16,20 +16,15 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleTools(w http.ResponseWriter, r *http.Request) {
-	tools := []map[string]string{
-		{"name": "init_index", "description": "Initialize and index a project"},
-		{"name": "list_files", "description": "List all indexed files"},
-		{"name": "read_file", "description": "Read file content"},
-		{"name": "read_file_symbols", "description": "Get symbols in a file"},
-		{"name": "search_text", "description": "Search text in code"},
-		{"name": "search_semantic", "description": "Semantic code search"},
-		{"name": "get_call_graph", "description": "Get function call graph"},
-		{"name": "get_reverse_call_graph", "description": "Get reverse call graph"},
-		{"name": "get_architecture_map", "description": "Get project architecture"},
-		{"name": "get_file_history", "description": "Get file change history"},
-		{"name": "get_change_log", "description": "Get project changelog"},
-		{"name": "get_code_metrics", "description": "Get code metrics"},
+	if s.tools == nil {
+		writeJSON(w, http.StatusOK, map[string]interface{}{
+			"tools": []interface{}{},
+			"count": 0,
+		}, getReqID(r))
+		return
 	}
+
+	tools := s.tools.GetTools()
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"tools": tools,
 		"count": len(tools),

@@ -5,23 +5,28 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
+	"runtime/debug"
 	"strings"
 	"time"
 
 	"github.com/context-plus/server/internal/core/workspace"
 	"github.com/context-plus/server/internal/logger"
+	"github.com/context-plus/server/internal/tools"
 	"github.com/google/uuid"
 )
 
 type Server struct {
 	manager *workspace.Manager
+	tools   *tools.Handler
 	port    int
 	hub     *Hub
 }
 
-func NewServer(manager *workspace.Manager, port int) *Server {
+func NewServer(manager *workspace.Manager, toolsHandler *tools.Handler, port int) *Server {
 	return &Server{
 		manager: manager,
+		tools:   toolsHandler,
 		port:    port,
 		hub:     NewHub(),
 	}
@@ -104,7 +109,9 @@ func (s *Server) Start() error {
 
 		logger.Info("HTTP API server started successfully", map[string]interface{}{"port": s.port})
 
-		return http.Serve(listener, s.loggingMiddleware(corsMiddleware(mux)))
+		// Middleware chain: Recovery -> Logging -> CORS -> Security -> Handler
+		handler := s.recoveryMiddleware(s.loggingMiddleware(corsMiddleware(s.securityMiddleware(mux))))
+		return http.Serve(listener, handler)
 	}
 
 	return fmt.Errorf("failed to start server after %d attempts (tried ports %d-%d)", maxAttempts, originalPort, s.port-1)
@@ -113,14 +120,63 @@ func (s *Server) Start() error {
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key")
 
 		if r.Method == "OPTIONS" {
 			w.WriteHeader(http.StatusOK)
 			return
 		}
 
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) securityMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Security headers
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("X-XSS-Protection", "1; mode=block")
+
+		// API Key check (optional)
+		apiKey := os.Getenv("CONTEXT_PLUS_API_KEY")
+		if apiKey != "" && strings.HasPrefix(r.URL.Path, "/api") {
+			// Check Authorization header or X-API-Key
+			reqKey := r.Header.Get("X-API-Key")
+			if reqKey == "" {
+				auth := r.Header.Get("Authorization")
+				if strings.HasPrefix(auth, "Bearer ") {
+					reqKey = strings.TrimPrefix(auth, "Bearer ")
+				}
+			}
+
+			if reqKey != apiKey {
+				logger.Warn("Unauthorized access attempt", map[string]interface{}{
+					"path": r.URL.Path,
+					"ip":   r.RemoteAddr,
+				})
+				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				return
+			}
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) recoveryMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if err := recover(); err != nil {
+				logger.Error("Panic recovered", map[string]interface{}{
+					"error": fmt.Sprintf("%v", err),
+					"stack": string(debug.Stack()),
+					"path":  r.URL.Path,
+				})
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			}
+		}()
 		next.ServeHTTP(w, r)
 	})
 }
