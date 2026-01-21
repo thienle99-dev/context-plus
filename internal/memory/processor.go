@@ -33,7 +33,7 @@ type ProcessedObservation struct {
 	Tags      []string `json:"tags"`
 }
 
-func (p *Processor) ProcessCommit(sessionID string, commit git.CommitInfo, diff string) (*store.Observation, error) {
+func (p *Processor) ProcessCommit(ctx context.Context, sessionID string, commit git.CommitInfo, diff string) (*store.Observation, error) {
 	// 1. Summarize diff using LLM
 	prompt := fmt.Sprintf(`Analyze the following git commit and diff. 
 Categorize the change as 'bugfix', 'decision', 'architecture', 'refactor', 'feature', or 'test'.
@@ -83,14 +83,14 @@ Return ONLY a JSON object with keys: type, title, narrative, tags (array of stri
 	}
 
 	// 4. Save to store
-	if err := p.store.StoreObservation(context.TODO(), *obs); err != nil {
+	if err := p.store.StoreObservation(ctx, *obs); err != nil {
 		return nil, err
 	}
 
 	return obs, nil
 }
 
-func (p *Processor) ProcessArtifact(sessionID string, art ArtifactInfo) (*store.Observation, error) {
+func (p *Processor) ProcessArtifact(ctx context.Context, sessionID string, art ArtifactInfo) (*store.Observation, error) {
 	// 1. Summarize artifact using LLM
 	prompt := fmt.Sprintf(`Analyze the following markdown document (artifact) from the project.
 Provide a concise title, a 2-3 sentence summary (narrative), and a few concept tags.
@@ -138,7 +138,7 @@ Return ONLY a JSON object with keys: type (set as 'artifact'), title, narrative,
 		TokenCount: tokens,
 	}
 
-	if err := p.store.StoreObservation(context.TODO(), *obs); err != nil {
+	if err := p.store.StoreObservation(ctx, *obs); err != nil {
 		return nil, err
 	}
 

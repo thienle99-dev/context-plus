@@ -116,13 +116,13 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
   - Output: `{index_status, error_count, last_index_time, metrics_summary}`
   - Lợi ích: Agent biết ngay project có sẵn sàng để query hay cần re-index.
 
-- [ ] **`smart_file_discovery`** - Intelligent File Discovery
+- [x] **`smart_file_discovery`** - Intelligent File Discovery
   - Suggest files liên quan đến query mà không cần đọc hết codebase.
   - Input: `query`, `max_files`
   - Output: `[{file_path, relevance_score, reason}, ...]`
   - Lợi ích: Agent biết nên đọc files nào trước, giảm token usage.
 
-- [ ] **`estimate_operation_cost`** - Cost Estimation
+- [x] **`estimate_operation_cost`** - Cost Estimation
   - Estimate token cost và execution time cho một operation trước khi chạy.
   - Input: `tool`, `args`, `project_id`
   - Output: `{estimated_tokens, estimated_time_ms, complexity_score}`

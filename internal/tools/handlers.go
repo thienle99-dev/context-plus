@@ -35,7 +35,6 @@ func NewHandler(m *workspace.Manager) *Handler {
 }
 
 // RegisterTools registers all tools with the server
-// RegisterTools registers all tools with the server
 func (h *Handler) RegisterTools(s ToolRegistrar) {
 	h.registerCoreTools(s)
 	h.registerEfficiencyTools(s)
@@ -50,6 +49,7 @@ func (h *Handler) RegisterTools(s ToolRegistrar) {
 	h.registerExecutionTools(s)
 	h.registerMemoryTools(s)
 	h.registerTelemetryTools(s)
+	h.registerDiscoveryTools(s)
 }
 
 // GetTools returns a list of all available tools

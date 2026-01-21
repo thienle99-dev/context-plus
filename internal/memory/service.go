@@ -62,7 +62,7 @@ func (s *CheckpointService) RunCheckpoint(ctx context.Context, projectID string,
 		// Let's just try to process and let InsertObservation handle conflicts if any (though hashes are unique)
 
 		diff, _ := s.ingestor.GetRawCommitMemory(commit.Hash)
-		processed, err := s.processor.ProcessCommit(sessionID, commit, diff)
+		processed, err := s.processor.ProcessCommit(ctx, sessionID, commit, diff)
 		if err == nil {
 			saved = append(saved, *processed)
 		}
@@ -70,7 +70,7 @@ func (s *CheckpointService) RunCheckpoint(ctx context.Context, projectID string,
 
 	// 3b. Process artifacts
 	for _, art := range artifacts {
-		processed, err := s.processor.ProcessArtifact(sessionID, art)
+		processed, err := s.processor.ProcessArtifact(ctx, sessionID, art)
 		if err == nil {
 			saved = append(saved, *processed)
 			// Update hash in kv

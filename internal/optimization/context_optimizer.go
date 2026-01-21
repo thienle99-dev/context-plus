@@ -3,6 +3,7 @@ package optimization
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/context-plus/server/internal/store"
@@ -89,7 +90,7 @@ func (co *ContextOptimizer) OptimizeForQuery(ctx context.Context, query string, 
 			continue
 		}
 
-		compressed := co.compressor.Compress(content)
+		compressed := compressor.Compress(content)
 		estimate := co.tokenizer.EstimateTokens(compressed.CompressedCode)
 
 		if totalTokens+estimate.TokenCount > maxTokens {
@@ -122,7 +123,7 @@ func (co *ContextOptimizer) OptimizeForQuery(ctx context.Context, query string, 
 		SavingsPercent:    savingsPercent,
 		FilesIncluded:     included,
 		FilesExcluded:     excluded,
-		OptimizationLevel: co.compressor.level,
+		OptimizationLevel: compressor.level,
 		Detail:            details,
 	}
 
@@ -167,9 +168,13 @@ func (co *ContextOptimizer) estimateOriginalTokens(ctx context.Context, filePath
 }
 
 func joinContext(parts []string) string {
-	result := ""
-	for _, part := range parts {
-		result += part + "\n\n"
+	if len(parts) == 0 {
+		return ""
 	}
-	return result
+	var sb strings.Builder
+	for _, part := range parts {
+		sb.WriteString(part)
+		sb.WriteString("\n\n")
+	}
+	return sb.String()
 }
