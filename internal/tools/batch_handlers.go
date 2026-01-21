@@ -120,46 +120,17 @@ func (h *Handler) HandleBatchExecuteTools(ctx context.Context, req *mcp.CallTool
 
 // executeToolByName routes to the appropriate handler based on tool name
 func (h *Handler) executeToolByName(ctx context.Context, toolName string, req *mcp.CallToolRequest) (interface{}, error) {
-	// Map tool names to handlers
-	handlers := map[string]func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error){
-		"list_files":                 h.HandleListFiles,
-		"read_file":                  h.HandleReadFile,
-		"search_code":                h.HandleSearchCode,
-		"get_architecture_map":       h.HandleGetArchitectureMap,
-		"get_call_graph":             h.HandleGetCallGraph,
-		"get_symbol_references":      h.HandleGetSymbolReferences,
-		"get_code_metrics":           h.HandleGetCodeMetrics,
-		"search_memory":              h.HandleSearchMemory,
-		"retrieve_memory":            h.HandleRetrieveMemory,
-		"find_similar_code":          h.HandleFindSimilarCode,
-		"get_clone_groups":           h.HandleGetCloneGroups,
-		"suggest_refactoring":        h.HandleSuggestRefactoring,
-		"import_coverage_report":     h.HandleImportCoverageReport,
-		"get_test_coverage":          h.HandleGetTestCoverage,
-		"find_untested_functions":    h.HandleFindUntestedFunctions,
-		"map_tests_to_source":        h.HandleMapTestsToSource,
-		"scan_code":                  h.HandleScanCode,
-		"optimize_context_for_query": h.HandleOptimizeContextForQuery,
-		"get_relevant_context":       h.HandleGetRelevantContext,
-		"summarize_codebase":         h.HandleSummarizeCodebase,
-		"find_implementations":       h.HandleFindImplementations,
-		"get_symbol_definition":      h.HandleGetSymbolDefinition,
-		"get_type_hierarchy":         h.HandleGetTypeHierarchy,
-		"chain_tool_results":         h.HandleChainToolResults,
-		"parallel_search":            h.HandleParallelSearch,
-		"auto_retry_with_fallback":   h.HandleAutoRetryWithFallback,
-		"get_project_health":         h.HandleGetProjectHealth,
-		"multi_file_operation":       h.HandleMultiFileOperation,
-		"plan_query_execution":       h.HandlePlanQueryExecution,
-		"execute_workflow":           h.HandleExecuteWorkflow,
-		"get_tool_status":            h.HandleGetToolStatus,
-		"cache_query_result":         h.HandleCacheQueryResult,
-		"get_cached_result":          h.HandleGetCachedResult,
-	}
+	// Dynamically build the map from registered tools
+	// In a real optimized scenario, we might cache this map in the Handler struct.
+	// For now, we rebuild it or use a method to get it if possible.
+	// Since Handler registers tools to a Registrar, let's create a temporary collector that maps names to handlers.
 
-	handler, ok := handlers[toolName]
+	registry := &ToolRegistry{}
+	h.RegisterTools(registry) // This populates the registry with all available tools
+
+	handler, ok := registry.Handlers[toolName]
 	if !ok {
-		return nil, fmt.Errorf("tool '%s' not supported in batch execution", toolName)
+		return nil, fmt.Errorf("tool '%s' not found", toolName)
 	}
 
 	result, err := handler(ctx, req)
@@ -167,12 +138,29 @@ func (h *Handler) executeToolByName(ctx context.Context, toolName string, req *m
 		return nil, err
 	}
 
-	// Extract text content from result
+	// Extract text content from result for simpler JSON output if possible
 	if len(result.Content) > 0 {
 		if textContent, ok := result.Content[0].(*mcp.TextContent); ok {
+			// Try to unmarshal if it looks like JSON, otherwise return text
+			var jsonObj interface{}
+			if json.Unmarshal([]byte(textContent.Text), &jsonObj) == nil {
+				return jsonObj, nil
+			}
 			return textContent.Text, nil
 		}
 	}
 
 	return result, nil
+}
+
+// ToolRegistry implements ToolRegistrar to collect handlers map
+type ToolRegistry struct {
+	Handlers map[string]mcp.ToolHandler
+}
+
+func (tr *ToolRegistry) AddTool(tool *mcp.Tool, handler mcp.ToolHandler) {
+	if tr.Handlers == nil {
+		tr.Handlers = make(map[string]mcp.ToolHandler)
+	}
+	tr.Handlers[tool.Name] = handler
 }

@@ -295,7 +295,7 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
   - `rename_symbol`: Direct LSP rename tool.
   - `find_file`: Fuzzy file finder (e.g., `user/auth.ts` -> `src/users/authentication.ts`).
 
-- [ ] **Fix `batch_execute_tools`**
+- [x] **Fix `batch_execute_tools`**
   - Update `batch_handlers.go` to support ALL registered tools dynamically (or at least add missing ones vs `run_tests`, `run_linter`, `edit_file`, `goto_definition_lsp`).
   - Currently uses a hardcoded whitelist that is missing many tools.
 
