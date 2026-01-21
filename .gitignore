@@ -30,3 +30,4 @@ Thumbs.db
 
 # Project specific binaries
 context-plus
+.context-plus/

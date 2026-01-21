@@ -69,7 +69,7 @@ func (h *Handler) HandleGenerateRulesFromTools(ctx context.Context, req *mcp.Cal
 
 	// Generate .cursorrules
 	if args.Format == "cursorrules" || args.Format == "both" {
-		cursorRules := generateCursorRules(tools)
+		cursorRules := GenerateCursorRules(tools)
 		cursorPath := filepath.Join(outputPath, ".cursorrules")
 
 		if err := os.WriteFile(cursorPath, []byte(cursorRules), 0644); err != nil {
@@ -80,7 +80,7 @@ func (h *Handler) HandleGenerateRulesFromTools(ctx context.Context, req *mcp.Cal
 
 	// Generate markdown documentation
 	if args.Format == "markdown" || args.Format == "both" {
-		markdown := generateToolsMarkdown(tools)
+		markdown := GenerateToolsMarkdown(tools)
 		mdPath := filepath.Join(outputPath, "TOOLS.md")
 
 		if err := os.WriteFile(mdPath, []byte(markdown), 0644); err != nil {
@@ -96,7 +96,7 @@ func (h *Handler) HandleGenerateRulesFromTools(ctx context.Context, req *mcp.Cal
 	}, nil
 }
 
-func generateCursorRules(tools []*mcp.Tool) string {
+func GenerateCursorRules(tools []*mcp.Tool) string {
 	var sb strings.Builder
 
 	sb.WriteString("# Context Plus MCP Server Rules\n\n")
@@ -137,7 +137,7 @@ func generateCursorRules(tools []*mcp.Tool) string {
 	sb.WriteString("1. Always run `init_index` before using other tools\n")
 	sb.WriteString("2. Use `get_relevant_context` for focused context retrieval\n")
 	sb.WriteString("3. Use `batch_execute_tools` for multiple sequential operations\n")
-	sb.WriteString("4. Use `multi_file_operation` for concurrent file operations\n")
+	sb.WriteString("4. Use `read_multiple_files` for concurrent file operations\n")
 	sb.WriteString("5. Check `get_agent_metrics` to monitor tool usage\n\n")
 
 	sb.WriteString("## Common Workflows\n\n")
@@ -146,7 +146,7 @@ func generateCursorRules(tools []*mcp.Tool) string {
 	return sb.String()
 }
 
-func generateToolsMarkdown(tools []*mcp.Tool) string {
+func GenerateToolsMarkdown(tools []*mcp.Tool) string {
 	var sb strings.Builder
 
 	sb.WriteString("# Context Plus Tools Reference\n\n")

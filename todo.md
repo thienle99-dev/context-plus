@@ -303,6 +303,8 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
   - Merge or clarify `get_symbol_definition` (Graph) vs `goto_definition_lsp` (LSP).
     - Prefer LSP for precision, fallback to Graph.
   - Clarify `find_implementations` vs `get_type_hierarchy` (hierarchy supersedes).
+  - Deprecated `parallel_search` (use `batch_execute_tools`).
+  - Deprecated `search_memory` (use `search_advanced_memory`).
 
 - [x] **Rename/Expand `multi_file_operation`**
   - Currently only supports `read` and `scan_security`.

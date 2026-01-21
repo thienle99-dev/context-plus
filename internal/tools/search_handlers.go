@@ -96,7 +96,7 @@ func (h *Handler) HandleSearchCode(ctx context.Context, req *mcp.CallToolRequest
 func (h *Handler) parallelSearchTool() *mcp.Tool {
 	return &mcp.Tool{
 		Name:        "parallel_search",
-		Description: "Perform multiple searches (keyword, semantic, etc.) in parallel and merge results.",
+		Description: "DEPRECATED: Use batch_execute_tools instead. Perform multiple searches in parallel.",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{

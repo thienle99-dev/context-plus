@@ -73,7 +73,7 @@ func (s *Store) LogHeavyQuery(queryType string, duration int64, extra string) {
 		// slog.Warn("Heavy query detected", "type", queryType, "duration_ms", duration, "extra", extra)
 		// For now simple print or structured log if logger available.
 		// Since we don't have logger in Store, we might need to inject it or use global/std log.
-		fmt.Printf("[Store WARN] Heavy query %s took %dms. %s\n", queryType, duration, extra)
+		fmt.Fprintf(os.Stderr, "[Store WARN] Heavy query %s took %dms. %s\n", queryType, duration, extra)
 	}
 }
 

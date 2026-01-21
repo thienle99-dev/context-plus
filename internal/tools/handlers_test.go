@@ -76,7 +76,7 @@ func TestHandleEditFile(t *testing.T) {
 	_ = os.WriteFile(filePath, []byte(originalContent), 0644)
 
 	// Init project first
-	_, _ = h.Manager.InitProject(projectRoot, "test-edit")
+	_, _ = h.Manager.InitProject(projectRoot, "test-edit", false)
 
 	tests := []struct {
 		name     string
@@ -148,8 +148,8 @@ func TestHandleSearchCode(t *testing.T) {
 	_ = os.MkdirAll(projectRoot, 0755)
 	_ = os.WriteFile(filepath.Join(projectRoot, "findme.go"), []byte("package main\n\n// TARGET_STRING\nfunc foo() {}"), 0644)
 
-	p, _ := h.Manager.InitProject(projectRoot, "test-search")
-	_, _, _ = p.Indexer.InitIndex(false)
+	p, _ := h.Manager.InitProject(projectRoot, "test-search", false)
+	_, _, _ = p.Indexer.InitIndex(context.Background(), false)
 
 	args := map[string]interface{}{
 		"project_id": "test-search",
@@ -183,8 +183,8 @@ func TestHandleScanCode(t *testing.T) {
 	_ = os.MkdirAll(projectRoot, 0755)
 	_ = os.WriteFile(filepath.Join(projectRoot, "danger.go"), []byte("package main\n\nvar secret = \"AKIA1234567890EXAMPLE\""), 0644)
 
-	p, _ := h.Manager.InitProject(projectRoot, "test-scan")
-	_, _, _ = p.Indexer.InitIndex(false)
+	p, _ := h.Manager.InitProject(projectRoot, "test-scan", false)
+	_, _, _ = p.Indexer.InitIndex(context.Background(), false)
 
 	args := map[string]interface{}{
 		"project_id": "test-scan",
@@ -342,7 +342,7 @@ func TestRelationshipHandlers(t *testing.T) {
 
 	projectRoot := filepath.Join(tmpDir, "test-ref")
 	_ = os.MkdirAll(projectRoot, 0755)
-	_, _ = h.Manager.InitProject(projectRoot, "test-ref")
+	_, _ = h.Manager.InitProject(projectRoot, "test-ref", false)
 
 	t.Run("get_symbol_definition_empty", func(t *testing.T) {
 		args, _ := json.Marshal(map[string]interface{}{"project_id": "test-ref", "symbol_name": "Missing"})

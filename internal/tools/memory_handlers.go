@@ -94,7 +94,7 @@ func (h *Handler) HandleRetrieveMemory(ctx context.Context, req *mcp.CallToolReq
 func (h *Handler) searchMemoryTool() *mcp.Tool {
 	return &mcp.Tool{
 		Name:        "search_memory",
-		Description: "Search memories",
+		Description: "DEPRECATED: Use search_advanced_memory instead (which supports hybrid search). Search memories",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{

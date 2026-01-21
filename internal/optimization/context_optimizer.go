@@ -48,8 +48,10 @@ type ContextDetails struct {
 }
 
 func (co *ContextOptimizer) OptimizeForQuery(ctx context.Context, query string, filePaths []string, maxTokens int, level string) (*OptimizedContext, error) {
+	// Use local compressor to avoid race condition on shared state
+	compressor := co.compressor
 	if level != "" {
-		co.compressor = NewCompressor(level)
+		compressor = NewCompressor(level)
 	}
 
 	if len(filePaths) == 0 {
