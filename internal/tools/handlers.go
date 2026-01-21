@@ -162,7 +162,7 @@ func (h *Handler) registerMemoryTools(s ToolRegistrar) {
 func (h *Handler) registerEfficiencyTools(s ToolRegistrar) {
 	s.AddTool(h.batchExecuteToolsTool(), h.HandleBatchExecuteTools)
 	s.AddTool(h.executeWorkflowTool(), h.HandleExecuteWorkflow)
-	s.AddTool(h.multiFileOperationTool(), h.HandleMultiFileOperation)
+	s.AddTool(h.readMultipleFilesTool(), h.HandleReadMultipleFiles)
 	s.AddTool(h.planQueryExecutionTool(), h.HandlePlanQueryExecution)
 	s.AddTool(h.suggestNextToolsTool(), h.HandleSuggestNextTools)
 	s.AddTool(h.getToolStatusTool(), h.HandleGetToolStatus)

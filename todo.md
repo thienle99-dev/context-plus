@@ -299,11 +299,11 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
   - Update `batch_handlers.go` to support ALL registered tools dynamically (or at least add missing ones vs `run_tests`, `run_linter`, `edit_file`, `goto_definition_lsp`).
   - Currently uses a hardcoded whitelist that is missing many tools.
 
-- [ ] **Consolidate Redundant Tools**
+- [x] **Consolidate Redundant Tools**
   - Merge or clarify `get_symbol_definition` (Graph) vs `goto_definition_lsp` (LSP).
     - Prefer LSP for precision, fallback to Graph.
   - Clarify `find_implementations` vs `get_type_hierarchy` (hierarchy supersedes).
 
-- [ ] **Rename/Expand `multi_file_operation`**
+- [x] **Rename/Expand `multi_file_operation`**
   - Currently only supports `read` and `scan_security`.
   - Rename to `read_multiple_files` OR expand to support edits/deletes.

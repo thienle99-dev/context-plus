@@ -96,7 +96,7 @@ func (h *Handler) HandleGetSymbolReferences(ctx context.Context, req *mcp.CallTo
 func (h *Handler) getSymbolDefinitionTool() *mcp.Tool {
 	return &mcp.Tool{
 		Name:        "get_symbol_definition",
-		Description: "Jump to the definition of a symbol",
+		Description: "Find definition by symbol name (Project Index). Use goto_definition_lsp for precise location by cursor.",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -239,7 +239,7 @@ func (h *Handler) HandleGetTypeHierarchy(ctx context.Context, req *mcp.CallToolR
 func (h *Handler) findImplementationsTool() *mcp.Tool {
 	return &mcp.Tool{
 		Name:        "find_implementations",
-		Description: "Find all types implementing an interface",
+		Description: "DEPRECATED: Use get_type_hierarchy instead. Find all types implementing an interface",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{

@@ -18,34 +18,28 @@ type MultiFileResult struct {
 	Error    string      `json:"error,omitempty"`
 }
 
-func (h *Handler) multiFileOperationTool() *mcp.Tool {
+func (h *Handler) readMultipleFilesTool() *mcp.Tool {
 	return &mcp.Tool{
-		Name:        "multi_file_operation",
-		Description: "Perform an operation on multiple files concurrently.",
+		Name:        "read_multiple_files",
+		Description: "Read multiple files concurrently.",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"project_id": map[string]interface{}{"type": "string"},
-				"operation": map[string]interface{}{
-					"type":        "string",
-					"enum":        []string{"read", "get_metrics", "scan_security"},
-					"description": "Operation to perform",
-				},
 				"file_paths": map[string]interface{}{
 					"type":        "array",
 					"items":       map[string]interface{}{"type": "string"},
-					"description": "List of file paths to process",
+					"description": "List of file paths to read",
 				},
 			},
-			"required": []string{"operation", "file_paths"},
+			"required": []string{"file_paths"},
 		},
 	}
 }
 
-func (h *Handler) HandleMultiFileOperation(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *Handler) HandleReadMultipleFiles(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	var args struct {
 		ProjectID string   `json:"project_id"`
-		Operation string   `json:"operation"`
 		FilePaths []string `json:"file_paths"`
 	}
 	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
@@ -78,70 +72,28 @@ func (h *Handler) HandleMultiFileOperation(ctx context.Context, req *mcp.CallToo
 			var result interface{}
 			var err error
 
-			switch args.Operation {
-			case "read":
-				// Construct a read_file request
-				readArgs, _ := json.Marshal(map[string]interface{}{
-					"project_id": args.ProjectID,
-					"path":       filePath,
-				})
-				res, handlerErr := h.HandleReadFile(ctx, &mcp.CallToolRequest{
-					Params: &mcp.CallToolParamsRaw{
-						Name:      "read_file",
-						Arguments: readArgs,
-					},
-				})
-				if handlerErr != nil {
-					err = handlerErr
-				} else if len(res.Content) > 0 {
-					if textContent, ok := res.Content[0].(*mcp.TextContent); ok {
-						result = textContent.Text
-					}
+			// Construct a read_file request
+			readArgs, _ := json.Marshal(map[string]interface{}{
+				"project_id": args.ProjectID,
+				"path":       filePath,
+			})
+			res, handlerErr := h.HandleReadFile(ctx, &mcp.CallToolRequest{
+				Params: &mcp.CallToolParamsRaw{
+					Name:      "read_file",
+					Arguments: readArgs,
+				},
+			})
+			if handlerErr != nil {
+				err = handlerErr
+			} else if len(res.Content) > 0 {
+				if textContent, ok := res.Content[0].(*mcp.TextContent); ok {
+					result = textContent.Text
 				}
-
-			case "get_metrics":
-				// We don't have a file-specific metrics tool exposed in handlers (only get_code_metrics for project).
-				// We need to call internal analysis directly or use get_code_metrics if it supports file_path (Check metrics_handlers.go first?)
-				// Wait, I saw metrics/calculator.go but didn't verify metrics_handlers.go.
-				// Assuming get_code_metrics supports file_path or we mock it.
-				// Based on commonly used patterns, let's assume we can't easily do it without verifying.
-				// But wait, calculator.go has CalculateFileMetrics.
-				// I should probably check metrics_handlers.go or implementation.
-				// For now, let's just return "not implemented" for this op or try to implement it if easy.
-				// Actually, let's just support "read" and possibly "scan_security" which I know about.
-
-				// Re-reading usage: "get_metrics" was hypothetical in thought.
-				// Let's stick to what we can robustly support.
-				// "read" is safe.
-				// "scan_security" using ScanCode handler.
-				err = fmt.Errorf("operation '%s' not fully implemented yet", args.Operation)
-
-			case "scan_security":
-				scanArgs, _ := json.Marshal(map[string]interface{}{
-					"project_id": args.ProjectID,
-					"file_path":  filePath,
-					"type":       "security",
-				})
-				res, handlerErr := h.HandleScanCode(ctx, &mcp.CallToolRequest{
-					Params: &mcp.CallToolParamsRaw{
-						Name:      "scan_code",
-						Arguments: scanArgs,
-					},
-				})
-				if handlerErr != nil {
-					err = handlerErr
-				} else {
-					result = res // Just return the Full Result
-				}
-
-			default:
-				err = fmt.Errorf("unknown operation: %s", args.Operation)
 			}
 
-			// Special case for simple read
-			if args.Operation == "read" && err == nil && result == nil {
-				// Fallback manual read if handler fail/complex (handler handles it though)
-				content, readErr := os.ReadFile(filePath) // Warning: unsafe path? HandleReadFile handles safety.
+			// Fallback if needed, though HandleReadFile covers it
+			if err == nil && result == nil {
+				content, readErr := os.ReadFile(filePath)
 				if readErr != nil {
 					err = readErr
 				} else {
