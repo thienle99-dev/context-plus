@@ -121,6 +121,9 @@ func (h *Handler) parallelSearchTool() *mcp.Tool {
 	}
 }
 
+// Maximum concurrent search queries
+const maxConcurrentSearches = 6
+
 func (h *Handler) HandleParallelSearch(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	var args struct {
 		ProjectID string   `json:"project_id"`
@@ -141,14 +144,23 @@ func (h *Handler) HandleParallelSearch(ctx context.Context, req *mcp.CallToolReq
 		return nil, fmt.Errorf("queries cannot be empty")
 	}
 
+	if args.Limit <= 0 {
+		args.Limit = 20
+	}
+
 	type searchResult struct {
+		Index int         `json:"-"`
 		Query string      `json:"query"`
 		Mode  string      `json:"mode"`
 		Data  interface{} `json:"data"`
 		Error string      `json:"error,omitempty"`
 	}
 
+	results := make([]searchResult, len(args.Queries))
 	resultsChan := make(chan searchResult, len(args.Queries))
+
+	// Semaphore to limit concurrent searches
+	sem := make(chan struct{}, maxConcurrentSearches)
 
 	for i, q := range args.Queries {
 		mode := "keyword"
@@ -158,7 +170,24 @@ func (h *Handler) HandleParallelSearch(ctx context.Context, req *mcp.CallToolReq
 			mode = args.Modes[0]
 		}
 
-		go func(query, mode string) {
+		go func(idx int, query, mode string) {
+			// Acquire semaphore
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			// Check context cancellation
+			select {
+			case <-ctx.Done():
+				resultsChan <- searchResult{
+					Index: idx,
+					Query: query,
+					Mode:  mode,
+					Error: ctx.Err().Error(),
+				}
+				return
+			default:
+			}
+
 			var res interface{}
 			var err error
 
@@ -183,20 +212,22 @@ func (h *Handler) HandleParallelSearch(ctx context.Context, req *mcp.CallToolReq
 			}
 
 			resultsChan <- searchResult{
+				Index: idx,
 				Query: query,
 				Mode:  mode,
 				Data:  res,
 				Error: errMsg,
 			}
-		}(q, mode)
+		}(i, q, mode)
 	}
 
-	var combinedResults []searchResult
+	// Collect results maintaining order
 	for i := 0; i < len(args.Queries); i++ {
-		combinedResults = append(combinedResults, <-resultsChan)
+		r := <-resultsChan
+		results[r.Index] = r
 	}
 
-	out, _ := json.MarshalIndent(combinedResults, "", "  ")
+	out, _ := json.MarshalIndent(results, "", "  ")
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
 			&mcp.TextContent{Text: string(out)},

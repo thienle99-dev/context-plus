@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -16,6 +18,10 @@ import (
 // Store manages the SQLite database for the workspace.
 type Store struct {
 	db *sql.DB
+
+	// Prepared statements cache for frequently used queries
+	stmtMu    sync.RWMutex
+	stmtCache map[string]*sql.Stmt
 }
 
 var _ CoreStore = (*Store)(nil)
@@ -32,11 +38,20 @@ func NewStore(dbPath string) (*Store, error) {
 		return nil, fmt.Errorf("failed to open db: %w", err)
 	}
 
+	// Configure connection pool for better concurrency handling
+	db.SetMaxOpenConns(25)                  // Allow up to 25 open connections
+	db.SetMaxIdleConns(5)                   // Keep 5 idle connections ready
+	db.SetConnMaxLifetime(5 * time.Minute)  // Recycle connections after 5 minutes
+	db.SetConnMaxIdleTime(10 * time.Minute) // Close idle connections after 10 minutes
+
 	if err := db.Ping(); err != nil {
 		return nil, fmt.Errorf("failed to ping db: %w", err)
 	}
 
-	s := &Store{db: db}
+	s := &Store{
+		db:        db,
+		stmtCache: make(map[string]*sql.Stmt),
+	}
 	if err := s.init(); err != nil {
 		db.Close()
 		return nil, err
@@ -50,13 +65,17 @@ func (s *Store) init() error {
 	if _, err := s.db.Exec(`PRAGMA journal_mode=WAL;`); err != nil {
 		return fmt.Errorf("failed to enable WAL mode: %w", err)
 	}
-	// continuous check for busy timeout
-	if _, err := s.db.Exec(`PRAGMA busy_timeout = 5000;`); err != nil {
+	// Increase busy timeout to 10 seconds for better handling of concurrent access
+	if _, err := s.db.Exec(`PRAGMA busy_timeout = 10000;`); err != nil {
 		return fmt.Errorf("failed to set busy timeout: %w", err)
 	}
 	// Enable foreign keys
 	if _, err := s.db.Exec(`PRAGMA foreign_keys = ON;`); err != nil {
 		return fmt.Errorf("failed to enable foreign keys: %w", err)
+	}
+	// Optimize for concurrent reads (NORMAL is faster than FULL, safe with WAL)
+	if _, err := s.db.Exec(`PRAGMA synchronous = NORMAL;`); err != nil {
+		return fmt.Errorf("failed to set synchronous mode: %w", err)
 	}
 
 	if err := s.Migrate(); err != nil {
@@ -64,6 +83,48 @@ func (s *Store) init() error {
 	}
 
 	return nil
+}
+
+// isBusyError checks if an error is a SQLite busy error
+func isBusyError(err error) bool {
+	if err == nil {
+		return false
+	}
+	errStr := err.Error()
+	return strings.Contains(errStr, "database is locked") ||
+		strings.Contains(errStr, "database table is locked") ||
+		strings.Contains(errStr, "SQLITE_BUSY") ||
+		strings.Contains(errStr, "busy")
+}
+
+// retryOnBusy retries a database operation if it encounters a busy error
+func (s *Store) retryOnBusy(ctx context.Context, maxRetries int, operation func() error) error {
+	var lastErr error
+	for i := 0; i < maxRetries; i++ {
+		err := operation()
+		if err == nil {
+			return nil
+		}
+
+		if !isBusyError(err) {
+			return err
+		}
+
+		lastErr = err
+		// Exponential backoff: 50ms, 100ms, 200ms, 400ms
+		backoff := time.Duration(50*(1<<uint(i))) * time.Millisecond
+
+		// Log busy error
+		fmt.Fprintf(os.Stderr, "[Store WARN] Database busy, retrying in %v (attempt %d/%d)\n", backoff, i+1, maxRetries)
+
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(backoff):
+			// Continue retry
+		}
+	}
+	return fmt.Errorf("database busy after %d retries: %w", maxRetries, lastErr)
 }
 
 // LogHeavyQuery logs slow queries
@@ -78,7 +139,40 @@ func (s *Store) LogHeavyQuery(queryType string, duration int64, extra string) {
 }
 
 func (s *Store) Close() error {
+	// Close all prepared statements
+	s.stmtMu.Lock()
+	for _, stmt := range s.stmtCache {
+		stmt.Close()
+	}
+	s.stmtCache = nil
+	s.stmtMu.Unlock()
+
 	return s.db.Close()
+}
+
+// getOrPrepare returns a cached prepared statement or creates a new one
+func (s *Store) getOrPrepare(ctx context.Context, query string) (*sql.Stmt, error) {
+	s.stmtMu.RLock()
+	if stmt, ok := s.stmtCache[query]; ok {
+		s.stmtMu.RUnlock()
+		return stmt, nil
+	}
+	s.stmtMu.RUnlock()
+
+	s.stmtMu.Lock()
+	defer s.stmtMu.Unlock()
+
+	// Double-check after acquiring write lock
+	if stmt, ok := s.stmtCache[query]; ok {
+		return stmt, nil
+	}
+
+	stmt, err := s.db.PrepareContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	s.stmtCache[query] = stmt
+	return stmt, nil
 }
 
 func (s *Store) UpsertFile(ctx context.Context, meta FileMeta) error {
@@ -94,11 +188,13 @@ func (s *Store) UpsertFile(ctx context.Context, meta FileMeta) error {
 		complexity=excluded.complexity,
 		last_summary_hash=excluded.last_summary_hash;
 	`
-	_, err := s.db.ExecContext(ctx, query,
-		meta.Path, meta.Hash, meta.Size, meta.ModTime, meta.Language,
-		meta.LOC, meta.Complexity, meta.LastSummaryHash,
-	)
-	return err
+	return s.retryOnBusy(ctx, 3, func() error {
+		_, err := s.db.ExecContext(ctx, query,
+			meta.Path, meta.Hash, meta.Size, meta.ModTime, meta.Language,
+			meta.LOC, meta.Complexity, meta.LastSummaryHash,
+		)
+		return err
+	})
 }
 
 func (s *Store) GetFile(ctx context.Context, path string) (FileMeta, bool, error) {
@@ -146,52 +242,54 @@ func (s *Store) DeleteFile(ctx context.Context, path string) error {
 }
 
 func (s *Store) ReplaceChunks(ctx context.Context, path string, chunks []CodeChunk) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	if _, err := tx.ExecContext(ctx, `DELETE FROM chunks WHERE file_path = ?`, path); err != nil {
-		return err
-	}
-
-	stmt, err := tx.PrepareContext(ctx, `INSERT INTO chunks (file_path, start_line, end_line, text) VALUES (?, ?, ?, ?)`)
-	if err != nil {
-		return err
-	}
-	defer stmt.Close()
-
-	vecStmt, err := tx.PrepareContext(ctx, `INSERT INTO vec_code (chunk_id, vector) VALUES (?, ?)`)
-	if err != nil {
-		return err
-	}
-	defer vecStmt.Close()
-
-	for _, c := range chunks {
-		res, err := stmt.ExecContext(ctx, path, c.StartLine, c.EndLine, c.Text)
+	return s.retryOnBusy(ctx, 3, func() error {
+		tx, err := s.db.BeginTx(ctx, nil)
 		if err != nil {
 			return err
 		}
+		defer tx.Rollback()
 
-		if len(c.Vector) > 0 {
-			id, err := res.LastInsertId()
+		if _, err := tx.ExecContext(ctx, `DELETE FROM chunks WHERE file_path = ?`, path); err != nil {
+			return err
+		}
+
+		stmt, err := tx.PrepareContext(ctx, `INSERT INTO chunks (file_path, start_line, end_line, text) VALUES (?, ?, ?, ?)`)
+		if err != nil {
+			return err
+		}
+		defer stmt.Close()
+
+		vecStmt, err := tx.PrepareContext(ctx, `INSERT INTO vec_code (chunk_id, vector) VALUES (?, ?)`)
+		if err != nil {
+			return err
+		}
+		defer vecStmt.Close()
+
+		for _, c := range chunks {
+			res, err := stmt.ExecContext(ctx, path, c.StartLine, c.EndLine, c.Text)
 			if err != nil {
 				return err
 			}
 
-			buf := new(bytes.Buffer)
-			if err := binary.Write(buf, binary.LittleEndian, c.Vector); err != nil {
-				return err
-			}
+			if len(c.Vector) > 0 {
+				id, err := res.LastInsertId()
+				if err != nil {
+					return err
+				}
 
-			if _, err := vecStmt.ExecContext(ctx, id, buf.Bytes()); err != nil {
-				return err
+				buf := new(bytes.Buffer)
+				if err := binary.Write(buf, binary.LittleEndian, c.Vector); err != nil {
+					return err
+				}
+
+				if _, err := vecStmt.ExecContext(ctx, id, buf.Bytes()); err != nil {
+					return err
+				}
 			}
 		}
-	}
 
-	return tx.Commit()
+		return tx.Commit()
+	})
 }
 
 // SearchChunks performs a simple text search (LIKE)
@@ -221,12 +319,89 @@ func (s *Store) SearchChunks(ctx context.Context, query string, limit int) ([]Co
 // Symbol Operations
 
 func (s *Store) InsertSymbol(ctx context.Context, sym Symbol) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO symbols (file_path, name, kind, start_line, end_line, signature, doc) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		sym.FilePath, sym.Name, sym.Kind, sym.StartLine, sym.EndLine, sym.Signature, sym.Doc)
+	query := `INSERT INTO symbols (file_path, name, kind, start_line, end_line, signature, doc) VALUES (?, ?, ?, ?, ?, ?, ?)`
+	stmt, err := s.getOrPrepare(ctx, query)
+	if err != nil {
+		res, err := s.db.ExecContext(ctx, query,
+			sym.FilePath, sym.Name, sym.Kind, sym.StartLine, sym.EndLine, sym.Signature, sym.Doc)
+		if err != nil {
+			return 0, err
+		}
+		return res.LastInsertId()
+	}
+
+	res, err := stmt.ExecContext(ctx, sym.FilePath, sym.Name, sym.Kind, sym.StartLine, sym.EndLine, sym.Signature, sym.Doc)
 	if err != nil {
 		return 0, err
 	}
 	return res.LastInsertId()
+}
+
+// BatchInsertSymbols inserts multiple symbols in a single transaction for better performance
+func (s *Store) BatchInsertSymbols(ctx context.Context, symbols []Symbol) (map[string]int64, error) {
+	if len(symbols) == 0 {
+		return make(map[string]int64), nil
+	}
+
+	symbolMap := make(map[string]int64, len(symbols))
+
+	return symbolMap, s.retryOnBusy(ctx, 3, func() error {
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+
+		stmt, err := tx.PrepareContext(ctx, `INSERT INTO symbols (file_path, name, kind, start_line, end_line, signature, doc) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+		if err != nil {
+			return err
+		}
+		defer stmt.Close()
+
+		for _, sym := range symbols {
+			res, err := stmt.ExecContext(ctx, sym.FilePath, sym.Name, sym.Kind, sym.StartLine, sym.EndLine, sym.Signature, sym.Doc)
+			if err != nil {
+				return err
+			}
+			id, err := res.LastInsertId()
+			if err != nil {
+				return err
+			}
+			symbolMap[sym.Name] = id
+		}
+
+		return tx.Commit()
+	})
+}
+
+// BatchInsertReferences inserts multiple references in a single transaction
+func (s *Store) BatchInsertReferences(ctx context.Context, refs []Reference) error {
+	if len(refs) == 0 {
+		return nil
+	}
+
+	return s.retryOnBusy(ctx, 3, func() error {
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+
+		stmt, err := tx.PrepareContext(ctx, `INSERT INTO symbol_references (source_symbol_id, target_symbol_id, file_path, line, kind) VALUES (?, ?, ?, ?, ?)`)
+		if err != nil {
+			return err
+		}
+		defer stmt.Close()
+
+		for _, ref := range refs {
+			if _, err := stmt.ExecContext(ctx, ref.SourceSymbolID, ref.TargetSymbolID, ref.FilePath, ref.Line, ref.Kind); err != nil {
+				// Skip individual errors to avoid failing entire batch
+				continue
+			}
+		}
+
+		return tx.Commit()
+	})
 }
 
 func (s *Store) GetSymbolsByFile(ctx context.Context, path string) ([]Symbol, error) {

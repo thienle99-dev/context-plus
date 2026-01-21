@@ -35,6 +35,18 @@ type Indexer struct {
 	config  Config
 	metrics Metrics
 	mu      sync.RWMutex // Protects metrics
+
+	// Batch processing
+	batchMu      sync.Mutex
+	pendingFiles []pendingFile
+	batchTimer   *time.Timer
+}
+
+type pendingFile struct {
+	absPath string
+	content []byte
+	hash    string
+	size    int64
 }
 
 // NewIndexer creates a new Indexer instance.
@@ -120,7 +132,10 @@ func (i *Indexer) Close() {
 // InitIndex walks and enqueues all files. Returns number of files ENQUEUED
 func (i *Indexer) InitIndex(ctx context.Context, force bool) (int, int64, error) {
 	start := time.Now()
-	count := 0
+
+	// Collect files first (fast), then enqueue in batches
+	var files []string
+	var mu sync.Mutex
 
 	err := filepath.WalkDir(i.rootPath, func(path string, d os.DirEntry, err error) error {
 		select {
@@ -142,12 +157,28 @@ func (i *Indexer) InitIndex(ctx context.Context, force bool) (int, int64, error)
 			return nil
 		}
 
-		i.jobs <- path
-		count++
+		mu.Lock()
+		files = append(files, path)
+		mu.Unlock()
 		return nil
 	})
 
-	return count, time.Since(start).Milliseconds(), err
+	if err != nil {
+		return 0, time.Since(start).Milliseconds(), err
+	}
+
+	// Enqueue files with non-blocking sends where possible
+	count := 0
+	for _, path := range files {
+		select {
+		case <-ctx.Done():
+			return count, time.Since(start).Milliseconds(), ctx.Err()
+		case i.jobs <- path:
+			count++
+		}
+	}
+
+	return count, time.Since(start).Milliseconds(), nil
 }
 
 // RefreshIndex checks for changes.
@@ -327,39 +358,52 @@ func (i *Indexer) indexSymbols(ctx context.Context, relPath string, content []by
 		return err
 	}
 
-	symbolMap := make(map[string]int64)
-	for _, sym := range res.Symbols {
-		id, err := i.store.InsertSymbol(ctx, sym)
+	// Use batch insert for symbols - much faster than individual inserts
+	if len(res.Symbols) > 0 {
+		symbolMap, err := i.store.BatchInsertSymbols(ctx, res.Symbols)
 		if err != nil {
-			return err
-		}
-		symbolMap[sym.Name] = id
-	}
-
-	for _, ref := range res.References {
-		sourceID, sourceExists := symbolMap[ref.SourceSymbolName]
-		if !sourceExists {
-			continue
-		}
-
-		targetID, targetExists := symbolMap[ref.TargetSymbolName]
-		if !targetExists {
-			targetSymbols, err := i.store.FindSymbolByName(ctx, ref.TargetSymbolName)
-			if err != nil || len(targetSymbols) == 0 {
-				continue
+			// Fallback to individual inserts
+			symbolMap = make(map[string]int64)
+			for _, sym := range res.Symbols {
+				id, err := i.store.InsertSymbol(ctx, sym)
+				if err != nil {
+					return err
+				}
+				symbolMap[sym.Name] = id
 			}
-			targetID = targetSymbols[0].ID
 		}
 
-		err := i.store.InsertReference(ctx, store.Reference{
-			SourceSymbolID: sourceID,
-			TargetSymbolID: targetID,
-			FilePath:       ref.FilePath,
-			Line:           ref.Line,
-			Kind:           ref.Kind,
-		})
-		if err != nil {
-			// i.logger.Warn("Failed to insert reference", "error", err)
+		// Prepare references for batch insert
+		if len(res.References) > 0 {
+			refs := make([]store.Reference, 0, len(res.References))
+			for _, ref := range res.References {
+				sourceID, sourceExists := symbolMap[ref.SourceSymbolName]
+				if !sourceExists {
+					continue
+				}
+
+				targetID, targetExists := symbolMap[ref.TargetSymbolName]
+				if !targetExists {
+					targetSymbols, err := i.store.FindSymbolByName(ctx, ref.TargetSymbolName)
+					if err != nil || len(targetSymbols) == 0 {
+						continue
+					}
+					targetID = targetSymbols[0].ID
+				}
+
+				refs = append(refs, store.Reference{
+					SourceSymbolID: sourceID,
+					TargetSymbolID: targetID,
+					FilePath:       ref.FilePath,
+					Line:           ref.Line,
+					Kind:           ref.Kind,
+				})
+			}
+
+			// Batch insert all references
+			if err := i.store.BatchInsertReferences(ctx, refs); err != nil {
+				i.logger.Warn("Batch reference insert failed", "path", relPath, "error", err)
+			}
 		}
 	}
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -17,10 +18,21 @@ type BatchToolRequest struct {
 
 // BatchToolResult represents the result of a single tool execution
 type BatchToolResult struct {
-	Tool   string      `json:"tool"`
-	Result interface{} `json:"result,omitempty"`
-	Error  string      `json:"error,omitempty"`
+	Tool     string      `json:"tool"`
+	Result   interface{} `json:"result,omitempty"`
+	Error    string      `json:"error,omitempty"`
+	Duration int64       `json:"duration_ms,omitempty"`
 }
+
+// Cached tool registry for fast lookups
+var (
+	toolRegistryCache     map[string]mcp.ToolHandler
+	toolRegistryCacheMu   sync.RWMutex
+	toolRegistryCacheOnce sync.Once
+)
+
+// Maximum concurrent tool executions to prevent resource exhaustion
+const maxConcurrentTools = 8
 
 func (h *Handler) batchExecuteToolsTool() *mcp.Tool {
 	return &mcp.Tool{
@@ -64,24 +76,34 @@ func (h *Handler) HandleBatchExecuteTools(ctx context.Context, req *mcp.CallTool
 		return nil, fmt.Errorf("batch size limited to 10 tools, got %d", len(args.Requests))
 	}
 
+	// Ensure tool registry is cached
+	h.ensureToolRegistryCache()
+
 	results := make([]BatchToolResult, len(args.Requests))
 	var wg sync.WaitGroup
-	var mu sync.Mutex
+
+	// Semaphore to limit concurrent executions
+	sem := make(chan struct{}, maxConcurrentTools)
 
 	for i, toolReq := range args.Requests {
 		wg.Add(1)
 		go func(idx int, tr BatchToolRequest) {
 			defer wg.Done()
 
+			// Acquire semaphore
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			start := time.Now()
+
 			// Marshal args back to JSON for the tool call
 			argsJSON, err := json.Marshal(tr.Args)
 			if err != nil {
-				mu.Lock()
 				results[idx] = BatchToolResult{
-					Tool:  tr.Tool,
-					Error: fmt.Sprintf("failed to marshal args: %v", err),
+					Tool:     tr.Tool,
+					Error:    fmt.Sprintf("failed to marshal args: %v", err),
+					Duration: time.Since(start).Milliseconds(),
 				}
-				mu.Unlock()
 				return
 			}
 
@@ -90,21 +112,21 @@ func (h *Handler) HandleBatchExecuteTools(ctx context.Context, req *mcp.CallTool
 			toolRequest.Params.Arguments = argsJSON
 
 			// Execute the tool by routing to the appropriate handler
-			result, err := h.executeToolByName(ctx, tr.Tool, toolRequest)
+			result, err := h.executeToolByNameCached(ctx, tr.Tool, toolRequest)
 
-			mu.Lock()
 			if err != nil {
 				results[idx] = BatchToolResult{
-					Tool:  tr.Tool,
-					Error: err.Error(),
+					Tool:     tr.Tool,
+					Error:    err.Error(),
+					Duration: time.Since(start).Milliseconds(),
 				}
 			} else {
 				results[idx] = BatchToolResult{
-					Tool:   tr.Tool,
-					Result: result,
+					Tool:     tr.Tool,
+					Result:   result,
+					Duration: time.Since(start).Milliseconds(),
 				}
 			}
-			mu.Unlock()
 		}(i, toolReq)
 	}
 
@@ -118,17 +140,34 @@ func (h *Handler) HandleBatchExecuteTools(ctx context.Context, req *mcp.CallTool
 	}, nil
 }
 
-// executeToolByName routes to the appropriate handler based on tool name
-func (h *Handler) executeToolByName(ctx context.Context, toolName string, req *mcp.CallToolRequest) (interface{}, error) {
-	// Dynamically build the map from registered tools
-	// In a real optimized scenario, we might cache this map in the Handler struct.
-	// For now, we rebuild it or use a method to get it if possible.
-	// Since Handler registers tools to a Registrar, let's create a temporary collector that maps names to handlers.
+// ensureToolRegistryCache builds and caches the tool registry once
+func (h *Handler) ensureToolRegistryCache() {
+	toolRegistryCacheOnce.Do(func() {
+		registry := &ToolRegistry{
+			Handlers: make(map[string]mcp.ToolHandler),
+		}
+		h.RegisterTools(registry)
 
-	registry := &ToolRegistry{}
-	h.RegisterTools(registry) // This populates the registry with all available tools
+		toolRegistryCacheMu.Lock()
+		toolRegistryCache = registry.Handlers
+		toolRegistryCacheMu.Unlock()
+	})
+}
 
-	handler, ok := registry.Handlers[toolName]
+// InvalidateToolRegistryCache clears the cached registry (call if tools are dynamically added)
+func InvalidateToolRegistryCache() {
+	toolRegistryCacheMu.Lock()
+	toolRegistryCache = nil
+	toolRegistryCacheMu.Unlock()
+	toolRegistryCacheOnce = sync.Once{}
+}
+
+// executeToolByNameCached uses the cached registry for fast lookups
+func (h *Handler) executeToolByNameCached(ctx context.Context, toolName string, req *mcp.CallToolRequest) (interface{}, error) {
+	toolRegistryCacheMu.RLock()
+	handler, ok := toolRegistryCache[toolName]
+	toolRegistryCacheMu.RUnlock()
+
 	if !ok {
 		return nil, fmt.Errorf("tool '%s' not found", toolName)
 	}
@@ -151,6 +190,12 @@ func (h *Handler) executeToolByName(ctx context.Context, toolName string, req *m
 	}
 
 	return result, nil
+}
+
+// executeToolByName routes to the appropriate handler based on tool name (legacy, builds registry each time)
+func (h *Handler) executeToolByName(ctx context.Context, toolName string, req *mcp.CallToolRequest) (interface{}, error) {
+	h.ensureToolRegistryCache()
+	return h.executeToolByNameCached(ctx, toolName, req)
 }
 
 // ToolRegistry implements ToolRegistrar to collect handlers map

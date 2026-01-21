@@ -74,12 +74,31 @@ CREATE TABLE IF NOT EXISTS history (
     FOREIGN KEY(file_path) REFERENCES files(path) ON DELETE CASCADE
 );
 
+-- Symbol indexes for fast lookups
 CREATE INDEX IF NOT EXISTS idx_symbols_name ON symbols(name);
 CREATE INDEX IF NOT EXISTS idx_symbols_kind ON symbols(kind);
 CREATE INDEX IF NOT EXISTS idx_symbols_name_kind ON symbols(name, kind);
+CREATE INDEX IF NOT EXISTS idx_symbols_file ON symbols(file_path);
+
+-- Reference indexes for graph traversal
 CREATE INDEX IF NOT EXISTS idx_references_target ON symbol_references(target_symbol_id);
 CREATE INDEX IF NOT EXISTS idx_references_source ON symbol_references(source_symbol_id);
 CREATE INDEX IF NOT EXISTS idx_references_kind ON symbol_references(kind);
+CREATE INDEX IF NOT EXISTS idx_references_file ON symbol_references(file_path);
+
+-- Chunk indexes for text search
+CREATE INDEX IF NOT EXISTS idx_chunks_file ON chunks(file_path);
+CREATE INDEX IF NOT EXISTS idx_chunks_lines ON chunks(file_path, start_line, end_line);
+
+-- History indexes for timeline queries
+CREATE INDEX IF NOT EXISTS idx_history_file ON history(file_path);
+CREATE INDEX IF NOT EXISTS idx_history_timestamp ON history(timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_history_file_time ON history(file_path, timestamp DESC);
+
+-- Memory indexes for fast retrieval
+CREATE INDEX IF NOT EXISTS idx_memory_category ON memory_kv(category);
+CREATE INDEX IF NOT EXISTS idx_decision_date ON decision_log(date DESC);
+CREATE INDEX IF NOT EXISTS idx_decision_status ON decision_log(status);
 
 CREATE TABLE IF NOT EXISTS file_coverage (
     file_path TEXT PRIMARY KEY,
