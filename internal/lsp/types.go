@@ -166,3 +166,19 @@ type MarkupContent struct {
 	Kind  string `json:"kind"`
 	Value string `json:"value"`
 }
+
+type RenameParams struct {
+	TextDocument TextDocumentIdentifier `json:"textDocument"`
+	Position     Position               `json:"position"`
+	NewName      string                 `json:"newName"`
+}
+
+type WorkspaceEdit struct {
+	Changes map[string][]TextEdit `json:"changes,omitempty"`
+	// DocumentChanges is complex, skipping for now or using generic interface if needed
+}
+
+type TextEdit struct {
+	Range   Range  `json:"range"`
+	NewText string `json:"newText"`
+}

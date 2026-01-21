@@ -6,6 +6,7 @@ import (
 	"fmt"
 	stdOs "os"
 	"path/filepath"
+	"strings"
 
 	"github.com/context-plus/server/internal/audit"
 	"github.com/context-plus/server/internal/fs"
@@ -280,6 +281,213 @@ func (h *Handler) HandleMoveFile(ctx context.Context, req *mcp.CallToolRequest) 
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
 			&mcp.TextContent{Text: fmt.Sprintf("Successfully moved %s to %s", args.Source, args.Dest)},
+		},
+	}, nil
+}
+
+func (h *Handler) createFileTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "create_file",
+		Description: "Create a new file with content",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"path":       map[string]interface{}{"type": "string"},
+				"content":    map[string]interface{}{"type": "string"},
+				"overwrite":  map[string]interface{}{"type": "boolean", "default": false, "description": "Overwrite if exists"},
+			},
+			"required": []string{"path", "content"},
+		},
+	}
+}
+
+func (h *Handler) HandleCreateFile(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		Path      string `json:"path"`
+		Content   string `json:"content"`
+		Overwrite bool   `json:"overwrite"`
+	}
+	if err := requireArgs(req, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.getProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	absPath, err := fs.NormalizePath(p.RootPath, args.Path)
+	if err != nil {
+		return nil, err
+	}
+
+	if !args.Overwrite {
+		if _, err := stdOs.Stat(absPath); err == nil {
+			return &mcp.CallToolResult{
+				IsError: true,
+				Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("File already exists: %s", args.Path)}},
+			}, nil
+		}
+	}
+
+	// Create directory if needed
+	if err := stdOs.MkdirAll(filepath.Dir(absPath), 0755); err != nil {
+		return nil, fmt.Errorf("failed to create directory: %v", err)
+	}
+
+	if err := stdOs.WriteFile(absPath, []byte(args.Content), 0644); err != nil {
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Failed to write file: %v", err)}}}, nil
+	}
+
+	audit.Log(p.ID, "create_file", map[string]interface{}{
+		"path":      args.Path,
+		"overwrite": args.Overwrite,
+	})
+
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{
+			&mcp.TextContent{Text: fmt.Sprintf("Successfully created file: %s", args.Path)},
+		},
+	}, nil
+}
+
+func (h *Handler) copyFileTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "copy_file",
+		Description: "Copy a file within the project",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"source":     map[string]interface{}{"type": "string"},
+				"dest":       map[string]interface{}{"type": "string"},
+				"overwrite":  map[string]interface{}{"type": "boolean", "default": false},
+			},
+			"required": []string{"source", "dest"},
+		},
+	}
+}
+
+func (h *Handler) HandleCopyFile(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		Source    string `json:"source"`
+		Dest      string `json:"dest"`
+		Overwrite bool   `json:"overwrite"`
+	}
+	if err := requireArgs(req, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.getProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	absSource, err := fs.NormalizePath(p.RootPath, args.Source)
+	if err != nil {
+		return nil, err
+	}
+
+	// Normalize destination: if relative, make relative to root
+	absDest := args.Dest
+	if !filepath.IsAbs(args.Dest) {
+		absDest = filepath.Join(p.RootPath, args.Dest)
+	}
+	absDest, err = fs.NormalizePath(p.RootPath, absDest)
+	if err != nil {
+		return nil, fmt.Errorf("invalid destination path: %w", err)
+	}
+
+	if !args.Overwrite {
+		if _, err := stdOs.Stat(absDest); err == nil {
+			return &mcp.CallToolResult{
+				IsError: true,
+				Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Destination already exists: %s", args.Dest)}},
+			}, nil
+		}
+	}
+
+	input, err := stdOs.ReadFile(absSource)
+	if err != nil {
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Failed to read source: %v", err)}}}, nil
+	}
+
+	// Create directory if needed
+	if err := stdOs.MkdirAll(filepath.Dir(absDest), 0755); err != nil {
+		return nil, fmt.Errorf("failed to create directory: %v", err)
+	}
+
+	if err := stdOs.WriteFile(absDest, input, 0644); err != nil {
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Failed to write dest: %v", err)}}}, nil
+	}
+
+	audit.Log(p.ID, "copy_file", map[string]interface{}{
+		"source": args.Source,
+		"dest":   args.Dest,
+	})
+
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{
+			&mcp.TextContent{Text: fmt.Sprintf("Successfully copied %s to %s", args.Source, args.Dest)},
+		},
+	}, nil
+}
+
+func (h *Handler) findFileTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "find_file",
+		Description: "Fuzzy find files by path/name",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"query":      map[string]interface{}{"type": "string", "description": "Search query for file path"},
+			},
+			"required": []string{"query"},
+		},
+	}
+}
+
+func (h *Handler) HandleFindFile(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		Query     string `json:"query"`
+	}
+	if err := requireArgs(req, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.getProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	files, err := p.Store.ListFiles(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var matches []string
+	query := strings.ToLower(args.Query)
+	for _, f := range files {
+		// Simple containment check
+		if strings.Contains(strings.ToLower(f.Path), query) {
+			matches = append(matches, f.Path)
+		}
+	}
+
+	// Limit results
+	if len(matches) > 50 {
+		matches = matches[:50]
+	}
+
+	out, _ := json.MarshalIndent(matches, "", "  ")
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{
+			&mcp.TextContent{Text: string(out)},
 		},
 	}, nil
 }

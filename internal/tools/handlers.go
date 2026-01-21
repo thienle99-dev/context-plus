@@ -72,6 +72,9 @@ func (h *Handler) registerCoreTools(s ToolRegistrar) {
 	s.AddTool(h.getArchitectureMapTool(), h.HandleGetArchitectureMap)
 	s.AddTool(h.deleteFileTool(), h.HandleDeleteFile)
 	s.AddTool(h.moveFileTool(), h.HandleMoveFile)
+	s.AddTool(h.createFileTool(), h.HandleCreateFile)
+	s.AddTool(h.copyFileTool(), h.HandleCopyFile)
+	s.AddTool(h.findFileTool(), h.HandleFindFile)
 }
 
 func (h *Handler) registerGraphTools(s ToolRegistrar) {
@@ -142,6 +145,7 @@ func (h *Handler) registerExecutionTools(s ToolRegistrar) {
 	s.AddTool(h.getHoverInfoTool(), h.HandleGetHoverInfo)
 	s.AddTool(h.gotoDefinitionLSPTool(), h.HandleGotoDefinitionLSP)
 	s.AddTool(h.getCompletionsTool(), h.HandleGetCompletions)
+	s.AddTool(h.renameSymbolTool(), h.HandleRenameSymbol)
 }
 
 func (h *Handler) registerMemoryTools(s ToolRegistrar) {

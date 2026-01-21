@@ -244,6 +244,59 @@ func (h *Handler) HandleGetCompletions(ctx context.Context, req *mcp.CallToolReq
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(out)}}}, nil
 }
 
+func (h *Handler) renameSymbolTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:        "rename_symbol",
+		Description: "Rename a symbol using LSP",
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"project_id": map[string]interface{}{"type": "string"},
+				"file_path":  map[string]interface{}{"type": "string"},
+				"line":       map[string]interface{}{"type": "integer"},
+				"character":  map[string]interface{}{"type": "integer"},
+				"new_name":   map[string]interface{}{"type": "string"},
+			},
+			"required": []string{"file_path", "line", "character", "new_name"},
+		},
+	}
+}
+
+func (h *Handler) HandleRenameSymbol(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+		FilePath  string `json:"file_path"`
+		Line      int    `json:"line"`
+		Character int    `json:"character"`
+		NewName   string `json:"new_name"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+
+	p, err := h.getProject(args.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	lang, err := getCodeLanguage(args.FilePath)
+	if err != nil {
+		return nil, err
+	}
+	client, err := p.LSP.GetClient(lang)
+	if err != nil {
+		return nil, err
+	}
+
+	edit, err := client.Rename(ctx, fileToURI(args.FilePath), args.Line, args.Character, args.NewName)
+	if err != nil {
+		return nil, err
+	}
+
+	out, _ := json.MarshalIndent(edit, "", "  ")
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(out)}}}, nil
+}
+
 func getCodeLanguage(path string) (string, error) {
 	ext := filepath.Ext(path)
 	switch ext {

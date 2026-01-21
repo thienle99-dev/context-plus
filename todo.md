@@ -284,3 +284,26 @@ Các tools này giúp agent làm việc **nhanh hơn và hiệu quả hơn** b�
     - Output của `get_server_status` và/hoặc `get_agent_metrics`.
     - README (badge version) và `CHANGELOG.md` cho các thay đổi lớn.
   - Đảm bảo mọi breaking change đều được ghi lại rõ trong changelog.
+
+---
+
+## 12. Refining Tools (Based on Review)
+
+- [x] **Implement Missing Tools (Critical)**
+  - `create_file`: Create new files (currently missing).
+  - `copy_file`: Copy files (useful for backups/refactors).
+  - `rename_symbol`: Direct LSP rename tool.
+  - `find_file`: Fuzzy file finder (e.g., `user/auth.ts` -> `src/users/authentication.ts`).
+
+- [ ] **Fix `batch_execute_tools`**
+  - Update `batch_handlers.go` to support ALL registered tools dynamically (or at least add missing ones vs `run_tests`, `run_linter`, `edit_file`, `goto_definition_lsp`).
+  - Currently uses a hardcoded whitelist that is missing many tools.
+
+- [ ] **Consolidate Redundant Tools**
+  - Merge or clarify `get_symbol_definition` (Graph) vs `goto_definition_lsp` (LSP).
+    - Prefer LSP for precision, fallback to Graph.
+  - Clarify `find_implementations` vs `get_type_hierarchy` (hierarchy supersedes).
+
+- [ ] **Rename/Expand `multi_file_operation`**
+  - Currently only supports `read` and `scan_security`.
+  - Rename to `read_multiple_files` OR expand to support edits/deletes.

@@ -356,3 +356,25 @@ func (c *Client) Completion(ctx context.Context, uri string, line, char int) (*C
 
 	return nil, fmt.Errorf("invalid completion result")
 }
+
+func (c *Client) Rename(ctx context.Context, uri string, line, char int, newName string) (*WorkspaceEdit, error) {
+	params := RenameParams{
+		TextDocument: TextDocumentIdentifier{URI: uri},
+		Position:     Position{Line: line, Character: char},
+		NewName:      newName,
+	}
+	res, err := c.CallContext(ctx, "textDocument/rename", params)
+	if err != nil {
+		return nil, err
+	}
+
+	if string(res) == "null" {
+		return nil, nil
+	}
+
+	var edit WorkspaceEdit
+	if err := json.Unmarshal(res, &edit); err != nil {
+		return nil, err
+	}
+	return &edit, nil
+}
