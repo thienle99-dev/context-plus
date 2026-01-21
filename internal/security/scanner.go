@@ -323,15 +323,24 @@ func (s *Scanner) getFilesToScan(ctx context.Context, filePath string) ([]store.
 }
 
 func (s *Scanner) getFileContent(ctx context.Context, filePath string) (string, error) {
-	chunks, err := s.store.SearchChunks(ctx, filePath, 1000)
+	// Use efficient indexed query instead of LIKE search
+	chunks, err := s.store.GetChunksByFile(ctx, filePath)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("failed to get chunks for %s: %w", filePath, err)
 	}
 
+	if len(chunks) == 0 {
+		return "", nil
+	}
+
+	// Chunks are ordered by start_line, so we can join them efficiently
 	var content strings.Builder
-	for _, chunk := range chunks {
+	content.Grow(len(chunks) * 1000) // Pre-allocate approximate size
+	for i, chunk := range chunks {
 		content.WriteString(chunk.Text)
-		content.WriteString("\n")
+		if i < len(chunks)-1 {
+			content.WriteString("\n")
+		}
 	}
 
 	return content.String(), nil

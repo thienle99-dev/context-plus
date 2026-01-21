@@ -16,6 +16,14 @@ import (
 	"github.com/google/uuid"
 )
 
+// contextKey is an unexported type for context keys to prevent collisions
+type contextKey string
+
+// Context keys used by the API server
+const (
+	requestIDKey contextKey = "request_id"
+)
+
 type Server struct {
 	manager *workspace.Manager
 	tools   *tools.Handler
@@ -79,6 +87,12 @@ func (s *Server) Start() error {
 	// Content
 	mux.HandleFunc("/api/files/content", s.handleFileContent)
 
+	// Insights
+	mux.HandleFunc("/api/insights/summary", s.handleInsightsSummary)
+	mux.HandleFunc("/api/insights/security", s.handleSecurityInsights)
+	mux.HandleFunc("/api/insights/duplication", s.handleDuplicationInsights)
+	mux.HandleFunc("/api/insights/complexity", s.handleComplexityInsights)
+
 	// Try to start server, auto-increment port if in use
 	maxAttempts := 10
 	originalPort := s.port
@@ -118,11 +132,28 @@ func (s *Server) Start() error {
 	return fmt.Errorf("failed to start server after %d attempts (tried ports %d-%d)", maxAttempts, originalPort, s.port-1)
 }
 
+// getCORSOrigin returns the allowed origin from environment or default
+func getCORSOrigin() string {
+	origin := os.Getenv("CONTEXT_PLUS_CORS_ORIGIN")
+	if origin == "" {
+		// Default to localhost in development, restrict in production
+		if os.Getenv("CONTEXT_PLUS_ENV") == "production" {
+			return "" // No CORS in production by default (must be explicitly set)
+		}
+		return "*" // Allow all in development
+	}
+	return origin
+}
+
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key")
+		origin := getCORSOrigin()
+		if origin != "" {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key")
+			w.Header().Set("Access-Control-Max-Age", "86400") // Cache preflight for 24 hours
+		}
 
 		if r.Method == "OPTIONS" {
 			w.WriteHeader(http.StatusOK)
@@ -195,7 +226,7 @@ func (rw *responseWriter) WriteHeader(code int) {
 func (s *Server) loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reqID := uuid.New().String()
-		ctx := context.WithValue(r.Context(), "request_id", reqID)
+		ctx := context.WithValue(r.Context(), requestIDKey, reqID)
 
 		start := time.Now()
 		// Only log API requests to avoid noise
@@ -221,7 +252,7 @@ func (s *Server) loggingMiddleware(next http.Handler) http.Handler {
 }
 
 func getReqID(r *http.Request) string {
-	if v := r.Context().Value("request_id"); v != nil {
+	if v := r.Context().Value(requestIDKey); v != nil {
 		return v.(string)
 	}
 	return ""

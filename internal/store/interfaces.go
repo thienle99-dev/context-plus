@@ -12,6 +12,7 @@ type FileStore interface {
 	DeleteFile(ctx context.Context, path string) error
 	ReplaceChunks(ctx context.Context, path string, chunks []CodeChunk) error
 	SearchChunks(ctx context.Context, query string, limit int) ([]CodeChunk, error)
+	GetChunksByFile(ctx context.Context, filePath string) ([]CodeChunk, error)
 }
 
 // SymbolStore handles code symbols and their relationships

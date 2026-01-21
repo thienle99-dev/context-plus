@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -12,6 +13,8 @@ import (
 	"github.com/context-plus/server/internal/store"
 	"github.com/context-plus/server/internal/watcher"
 )
+
+var logger = slog.New(slog.NewJSONHandler(os.Stderr, nil))
 
 type Project struct {
 	ID       string
@@ -127,11 +130,12 @@ func (m *Manager) CloseProject(id string) error {
 	}
 
 	if err := p.Watcher.Close(); err != nil {
-		// Log error but continue
+		logger.Warn("Failed to close watcher for project", "project_id", id, "error", err)
 	}
 	p.LSP.Shutdown()
 	if err := p.Store.Close(); err != nil {
-		return err
+		logger.Error("Failed to close store for project", "project_id", id, "error", err)
+		return fmt.Errorf("failed to close store for project %s: %w", id, err)
 	}
 
 	delete(m.projects, id)
@@ -154,27 +158,36 @@ func (m *Manager) Close() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	var lastErr error
 	for id, p := range m.projects {
 		// Close indexer
 		if p.Indexer != nil {
 			p.Indexer.Close()
+			logger.Debug("Closed indexer for project", "project_id", id)
 		}
 
 		// Close watcher
 		if p.Watcher != nil {
-			p.Watcher.Close()
+			if err := p.Watcher.Close(); err != nil {
+				logger.Warn("Failed to close watcher for project", "project_id", id, "error", err)
+			} else {
+				logger.Debug("Closed watcher for project", "project_id", id)
+			}
 		}
 
-		// Close LSP (if it had a Close method)
-		// if p.LSP != nil {
-		// 	p.LSP.Close()
-		// }
+		// Shutdown LSP
+		if p.LSP != nil {
+			p.LSP.Shutdown()
+			logger.Debug("Shutdown LSP for project", "project_id", id)
+		}
 
 		// Close store
 		if p.Store != nil {
 			if err := p.Store.Close(); err != nil {
-				// Log error but continue closing other projects
-				fmt.Printf("Error closing store for project %s: %v\n", id, err)
+				logger.Error("Failed to close store for project", "project_id", id, "error", err)
+				lastErr = err
+			} else {
+				logger.Debug("Closed store for project", "project_id", id)
 			}
 		}
 	}
@@ -182,5 +195,5 @@ func (m *Manager) Close() error {
 	// Clear projects map
 	m.projects = make(map[string]*Project)
 
-	return nil
+	return lastErr
 }

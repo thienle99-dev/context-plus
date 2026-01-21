@@ -25,7 +25,11 @@ func CacheKey(query string, filePaths []string, maxTokens int, level string) str
 // Generic Sharded Cache - Reduces lock contention for high concurrency
 // ============================================================================
 
-const defaultShardCount = 32
+const (
+	defaultShardCount = 32
+	// MinCleanupInterval ensures cleanup doesn't run too frequently for small TTLs
+	MinCleanupInterval = 30 * time.Second
+)
 
 // ShardedCache is a high-performance cache with sharding to reduce lock contention
 type ShardedCache[T any] struct {
@@ -174,7 +178,13 @@ func (c *ShardedCache[T]) Close() {
 }
 
 func (c *ShardedCache[T]) cleanupLoop() {
-	ticker := time.NewTicker(c.ttl)
+	// Use minimum cleanup interval to avoid excessive cleanup for small TTLs
+	cleanupInterval := c.ttl
+	if cleanupInterval < MinCleanupInterval {
+		cleanupInterval = MinCleanupInterval
+	}
+	
+	ticker := time.NewTicker(cleanupInterval)
 	defer ticker.Stop()
 
 	for {

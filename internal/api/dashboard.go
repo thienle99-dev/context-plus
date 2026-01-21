@@ -93,6 +93,239 @@ const dashboardHTML = `<!DOCTYPE html>
             color: var(--primary);
         }
 
+        /* Insights Styles */
+        .insights-view { padding: 30px; overflow-y: auto; }
+        
+        .insight-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+        
+        .insight-header h2 {
+            font-size: 1.5em;
+            color: var(--text);
+        }
+        
+        .insight-tabs {
+            display: flex;
+            gap: 10px;
+            background: var(--surface);
+            padding: 5px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+        }
+        
+        .insight-tab {
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            color: var(--text-light);
+            transition: all 0.2s;
+        }
+        
+        .insight-tab:hover { background: #f1f5f9; }
+        .insight-tab.active { background: var(--primary); color: white; }
+        
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        
+        .summary-card {
+            background: var(--surface);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid var(--border);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .summary-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        
+        .summary-card.danger { border-left: 4px solid #ef4444; }
+        .summary-card.warning { border-left: 4px solid #f59e0b; }
+        .summary-card.success { border-left: 4px solid #10b981; }
+        .summary-card.info { border-left: 4px solid var(--primary); }
+        
+        .summary-value {
+            font-size: 2em;
+            font-weight: 700;
+            line-height: 1;
+        }
+        
+        .summary-value.danger { color: #ef4444; }
+        .summary-value.warning { color: #f59e0b; }
+        .summary-value.success { color: #10b981; }
+        .summary-value.info { color: var(--primary); }
+        
+        .summary-label {
+            font-size: 0.85em;
+            color: var(--text-light);
+            margin-top: 5px;
+        }
+        
+        .issue-list {
+            background: var(--surface);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .issue-item {
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .issue-item:hover { background: #f8fafc; }
+        .issue-item:last-child { border-bottom: none; }
+        
+        .issue-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2em;
+            flex-shrink: 0;
+        }
+        
+        .issue-icon.high { background: #fee2e2; }
+        .issue-icon.medium { background: #fef3c7; }
+        .issue-icon.low { background: #d1fae5; }
+        
+        .issue-content { flex: 1; min-width: 0; }
+        
+        .issue-title {
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+        
+        .issue-desc {
+            font-size: 0.85em;
+            color: var(--text-light);
+            margin-bottom: 6px;
+        }
+        
+        .issue-meta {
+            display: flex;
+            gap: 15px;
+            font-size: 0.8em;
+            color: var(--text-light);
+        }
+        
+        .issue-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75em;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .issue-badge.high { background: #fee2e2; color: #991b1b; }
+        .issue-badge.medium { background: #fef3c7; color: #92400e; }
+        .issue-badge.low { background: #d1fae5; color: #065f46; }
+        
+        .clone-group {
+            background: var(--surface);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            margin-bottom: 15px;
+            overflow: hidden;
+        }
+        
+        .clone-header {
+            padding: 15px 20px;
+            background: #f8fafc;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .clone-files {
+            padding: 10px 20px;
+        }
+        
+        .clone-file {
+            padding: 8px 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.9em;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .clone-file:last-child { border-bottom: none; }
+        
+        .complexity-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        
+        .complexity-bar:last-child { border-bottom: none; }
+        
+        .complexity-name {
+            width: 250px;
+            font-size: 0.9em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .complexity-meter {
+            flex: 1;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .complexity-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+        
+        .complexity-fill.high { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+        .complexity-fill.medium { background: linear-gradient(90deg, #10b981, #f59e0b); }
+        .complexity-fill.low { background: linear-gradient(90deg, #6366f1, #10b981); }
+        
+        .complexity-value {
+            width: 50px;
+            text-align: right;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-light);
+        }
+        
+        .empty-state-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+
         .status-indicator {
             width: 10px;
             height: 10px;
@@ -266,6 +499,7 @@ const dashboardHTML = `<!DOCTYPE html>
             </div>
             <div class="nav-items">
                 <div class="nav-item" :class="{active: view === 'dashboard'}" @click="view = 'dashboard'">Dashboard</div>
+                <div class="nav-item" :class="{active: view === 'insights'}" @click="view = 'insights'; loadInsights()">Insights</div>
                 <div class="nav-item" :class="{active: view === 'code'}" @click="view = 'code'">Code</div>
             </div>
             <div class="nav-items" style="gap: 10px;">
@@ -357,6 +591,208 @@ const dashboardHTML = `<!DOCTYPE html>
                     </div>
                 </div>
 
+                <!-- Insights View -->
+                <div v-if="view === 'insights'" class="insights-view">
+                    <div class="insight-header">
+                        <h2>Code Insights</h2>
+                        <div class="insight-tabs">
+                            <div class="insight-tab" :class="{active: insightTab === 'summary'}" @click="insightTab = 'summary'">Summary</div>
+                            <div class="insight-tab" :class="{active: insightTab === 'security'}" @click="insightTab = 'security'; loadSecurityInsights()">Security</div>
+                            <div class="insight-tab" :class="{active: insightTab === 'duplication'}" @click="insightTab = 'duplication'; loadDuplicationInsights()">Duplication</div>
+                            <div class="insight-tab" :class="{active: insightTab === 'complexity'}" @click="insightTab = 'complexity'; loadComplexityInsights()">Complexity</div>
+                        </div>
+                    </div>
+
+                    <!-- Summary Tab -->
+                    <div v-if="insightTab === 'summary'">
+                        <div class="summary-grid">
+                            <div class="summary-card danger">
+                                <div class="summary-value danger">{{ insightsSummary.security_issues || 0 }}</div>
+                                <div class="summary-label">Security Issues</div>
+                            </div>
+                            <div class="summary-card warning">
+                                <div class="summary-value warning">{{ insightsSummary.secrets_detected || 0 }}</div>
+                                <div class="summary-label">Secrets Detected</div>
+                            </div>
+                            <div class="summary-card info">
+                                <div class="summary-value info">{{ insightsSummary.clone_groups || 0 }}</div>
+                                <div class="summary-label">Clone Groups</div>
+                            </div>
+                            <div class="summary-card warning">
+                                <div class="summary-value warning">{{ insightsSummary.duplicate_lines || 0 }}</div>
+                                <div class="summary-label">Duplicate Lines</div>
+                            </div>
+                            <div class="summary-card success">
+                                <div class="summary-value success">{{ insightsSummary.refactor_opportunities || 0 }}</div>
+                                <div class="summary-label">Refactor Opportunities</div>
+                            </div>
+                            <div class="summary-card" :class="insightsSummary.high_complexity_files > 5 ? 'danger' : 'info'">
+                                <div class="summary-value" :class="insightsSummary.high_complexity_files > 5 ? 'danger' : 'info'">{{ insightsSummary.high_complexity_files || 0 }}</div>
+                                <div class="summary-label">High Complexity Files</div>
+                            </div>
+                        </div>
+
+                        <div class="grid">
+                            <div class="card col-6">
+                                <h3 style="margin-bottom: 15px;">Security by Severity</h3>
+                                <div style="display: flex; gap: 20px; align-items: center;">
+                                    <div style="text-align: center; flex: 1;">
+                                        <div style="font-size: 2em; font-weight: 700; color: #ef4444;">{{ insightsSummary.high_severity || 0 }}</div>
+                                        <div style="font-size: 0.85em; color: var(--text-light);">High</div>
+                                    </div>
+                                    <div style="text-align: center; flex: 1;">
+                                        <div style="font-size: 2em; font-weight: 700; color: #f59e0b;">{{ insightsSummary.medium_severity || 0 }}</div>
+                                        <div style="font-size: 0.85em; color: var(--text-light);">Medium</div>
+                                    </div>
+                                    <div style="text-align: center; flex: 1;">
+                                        <div style="font-size: 2em; font-weight: 700; color: #10b981;">{{ insightsSummary.low_severity || 0 }}</div>
+                                        <div style="font-size: 0.85em; color: var(--text-light);">Low</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card col-6">
+                                <h3 style="margin-bottom: 15px;">Code Health Score</h3>
+                                <div style="display: flex; align-items: center; gap: 20px;">
+                                    <div style="font-size: 3em; font-weight: 700;" :style="{color: healthScore >= 70 ? '#10b981' : healthScore >= 40 ? '#f59e0b' : '#ef4444'}">{{ healthScore }}</div>
+                                    <div style="flex: 1;">
+                                        <div style="height: 12px; background: #e2e8f0; border-radius: 6px; overflow: hidden;">
+                                            <div :style="{width: healthScore + '%', height: '100%', background: healthScore >= 70 ? '#10b981' : healthScore >= 40 ? '#f59e0b' : '#ef4444', borderRadius: '6px'}"></div>
+                                        </div>
+                                        <div style="font-size: 0.85em; color: var(--text-light); margin-top: 5px;">
+                                            {{ healthScore >= 70 ? 'Good - Minor improvements recommended' : healthScore >= 40 ? 'Fair - Some issues need attention' : 'Needs Work - Critical issues found' }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Security Tab -->
+                    <div v-if="insightTab === 'security'">
+                        <div v-if="securityInsights.issues && securityInsights.issues.length > 0" class="issue-list">
+                            <div v-for="issue in securityInsights.issues" :key="issue.file_path + issue.line" class="issue-item" @click="openFile(issue.file_path)">
+                                <div class="issue-icon" :class="issue.severity">
+                                    {{ issue.severity === 'high' ? '🔴' : issue.severity === 'medium' ? '🟡' : '🟢' }}
+                                </div>
+                                <div class="issue-content">
+                                    <div class="issue-title">{{ issue.type.replace('_', ' ').toUpperCase() }}</div>
+                                    <div class="issue-desc">{{ issue.description }}</div>
+                                    <div class="issue-meta">
+                                        <span>{{ formatPath(issue.file_path) }}</span>
+                                        <span>Line {{ issue.line }}</span>
+                                        <span class="issue-badge" :class="issue.severity">{{ issue.severity }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else class="empty-state">
+                            <div class="empty-state-icon">🛡️</div>
+                            <div>No security issues found. Great job!</div>
+                        </div>
+
+                        <div v-if="securityInsights.secrets && securityInsights.secrets.length > 0" style="margin-top: 25px;">
+                            <h3 style="margin-bottom: 15px;">Detected Secrets</h3>
+                            <div class="issue-list">
+                                <div v-for="secret in securityInsights.secrets" :key="secret.file_path + secret.line" class="issue-item" @click="openFile(secret.file_path)">
+                                    <div class="issue-icon high">🔑</div>
+                                    <div class="issue-content">
+                                        <div class="issue-title">{{ secret.secret_type }}</div>
+                                        <div class="issue-desc" style="font-family: monospace;">{{ secret.match }}</div>
+                                        <div class="issue-meta">
+                                            <span>{{ formatPath(secret.file_path) }}</span>
+                                            <span>Line {{ secret.line }}</span>
+                                            <span class="issue-badge" :class="secret.confidence">{{ secret.confidence }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Duplication Tab -->
+                    <div v-if="insightTab === 'duplication'">
+                        <div class="summary-grid" style="margin-bottom: 25px;">
+                            <div class="summary-card info">
+                                <div class="summary-value info">{{ duplicationInsights.clone_groups_count || 0 }}</div>
+                                <div class="summary-label">Clone Groups</div>
+                            </div>
+                            <div class="summary-card warning">
+                                <div class="summary-value warning">{{ duplicationInsights.total_duplicate_lines || 0 }}</div>
+                                <div class="summary-label">Duplicate Lines</div>
+                            </div>
+                            <div class="summary-card success">
+                                <div class="summary-value success">{{ duplicationInsights.refactor_count || 0 }}</div>
+                                <div class="summary-label">Refactor Opportunities</div>
+                            </div>
+                        </div>
+
+                        <div v-if="duplicationInsights.clone_groups && duplicationInsights.clone_groups.length > 0">
+                            <h3 style="margin-bottom: 15px;">Clone Groups</h3>
+                            <div v-for="group in duplicationInsights.clone_groups.slice(0, 10)" :key="group.id" class="clone-group">
+                                <div class="clone-header">
+                                    <div>
+                                        <strong>{{ group.id }}</strong>
+                                        <span style="margin-left: 10px; color: var(--text-light);">{{ group.clone_count }} clones • {{ group.line_count }} lines each</span>
+                                    </div>
+                                    <span class="issue-badge" :class="group.clone_type === 'exact' ? 'high' : 'medium'">{{ group.clone_type }}</span>
+                                </div>
+                                <div class="clone-files">
+                                    <div v-for="clone in group.clones.slice(0, 5)" :key="clone.file_path + clone.start_line" class="clone-file" @click="openFile(clone.file_path)" style="cursor: pointer;">
+                                        <span>{{ formatPath(clone.file_path) }}</span>
+                                        <span style="color: var(--text-light);">Lines {{ clone.start_line }}-{{ clone.end_line }}</span>
+                                    </div>
+                                    <div v-if="group.clones.length > 5" style="padding: 8px 0; color: var(--text-light); font-size: 0.85em;">
+                                        + {{ group.clones.length - 5 }} more locations
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else class="empty-state">
+                            <div class="empty-state-icon">📋</div>
+                            <div>No significant code duplication detected.</div>
+                        </div>
+                    </div>
+
+                    <!-- Complexity Tab -->
+                    <div v-if="insightTab === 'complexity'">
+                        <div class="summary-grid" style="margin-bottom: 25px;">
+                            <div class="summary-card danger">
+                                <div class="summary-value danger">{{ complexityInsights.high_complexity || 0 }}</div>
+                                <div class="summary-label">High Complexity</div>
+                            </div>
+                            <div class="summary-card warning">
+                                <div class="summary-value warning">{{ complexityInsights.medium_complexity || 0 }}</div>
+                                <div class="summary-label">Medium Complexity</div>
+                            </div>
+                            <div class="summary-card success">
+                                <div class="summary-value success">{{ complexityInsights.low_complexity || 0 }}</div>
+                                <div class="summary-label">Low Complexity</div>
+                            </div>
+                            <div class="summary-card info">
+                                <div class="summary-value info">{{ (complexityInsights.average || 0).toFixed(1) }}</div>
+                                <div class="summary-label">Average Complexity</div>
+                            </div>
+                        </div>
+
+                        <div v-if="complexityInsights.files && complexityInsights.files.length > 0" class="card">
+                            <h3 style="margin-bottom: 15px;">Files by Complexity</h3>
+                            <div style="max-height: 400px; overflow-y: auto;">
+                                <div v-for="file in sortedComplexityFiles.slice(0, 30)" :key="file.path" class="complexity-bar" @click="openFile(file.path)" style="cursor: pointer;">
+                                    <div class="complexity-name" :title="file.path">{{ getFileName(file.path) }}</div>
+                                    <div class="complexity-meter">
+                                        <div class="complexity-fill" :class="file.risk" :style="{width: Math.min(file.complexity / maxComplexity * 100, 100) + '%'}"></div>
+                                    </div>
+                                    <div class="complexity-value" :style="{color: file.risk === 'high' ? '#ef4444' : file.risk === 'medium' ? '#f59e0b' : '#10b981'}">{{ file.complexity }}</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else class="empty-state">
+                            <div class="empty-state-icon">📊</div>
+                            <div>No complexity data available.</div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Code View -->
                 <div v-if="view === 'code'" class="code-view">
                     <div class="file-tabs" v-if="openFiles.length > 0">
@@ -431,6 +867,13 @@ const dashboardHTML = `<!DOCTYPE html>
                 const auditLogs = ref([]);
                 const logFilter = ref('');
                 const logLevel = ref('');
+                
+                // Insights State
+                const insightTab = ref('summary');
+                const insightsSummary = ref({});
+                const securityInsights = ref({});
+                const duplicationInsights = ref({});
+                const complexityInsights = ref({});
                 
                 // Code Browser State
                 const rawFiles = ref([]);
@@ -595,6 +1038,78 @@ const dashboardHTML = `<!DOCTYPE html>
                     } catch(e) {}
                 };
 
+                // Insights Functions
+                const loadInsights = async () => {
+                    if (!projectId.value) return;
+                    await loadInsightsSummary();
+                };
+
+                const loadInsightsSummary = async () => {
+                    try {
+                        const res = await fetch('/api/insights/summary?project_id=' + projectId.value);
+                        if (res.ok) {
+                            insightsSummary.value = await res.json();
+                        }
+                    } catch(e) { console.error('Failed to load insights summary:', e); }
+                };
+
+                const loadSecurityInsights = async () => {
+                    try {
+                        const res = await fetch('/api/insights/security?project_id=' + projectId.value);
+                        if (res.ok) {
+                            securityInsights.value = await res.json();
+                        }
+                    } catch(e) { console.error('Failed to load security insights:', e); }
+                };
+
+                const loadDuplicationInsights = async () => {
+                    try {
+                        const res = await fetch('/api/insights/duplication?project_id=' + projectId.value);
+                        if (res.ok) {
+                            duplicationInsights.value = await res.json();
+                        }
+                    } catch(e) { console.error('Failed to load duplication insights:', e); }
+                };
+
+                const loadComplexityInsights = async () => {
+                    try {
+                        const res = await fetch('/api/insights/complexity?project_id=' + projectId.value);
+                        if (res.ok) {
+                            complexityInsights.value = await res.json();
+                        }
+                    } catch(e) { console.error('Failed to load complexity insights:', e); }
+                };
+
+                // Computed values for insights
+                const healthScore = computed(() => {
+                    const s = insightsSummary.value;
+                    if (!s.total_files) return 100;
+                    
+                    let score = 100;
+                    // Deduct for security issues
+                    score -= (s.high_severity || 0) * 10;
+                    score -= (s.medium_severity || 0) * 5;
+                    score -= (s.low_severity || 0) * 2;
+                    // Deduct for secrets
+                    score -= (s.secrets_detected || 0) * 15;
+                    // Deduct for high complexity
+                    score -= Math.min((s.high_complexity_files || 0) * 3, 20);
+                    // Deduct for duplication
+                    score -= Math.min(Math.floor((s.duplicate_lines || 0) / 100), 15);
+                    
+                    return Math.max(0, Math.min(100, score));
+                });
+
+                const sortedComplexityFiles = computed(() => {
+                    if (!complexityInsights.value.files) return [];
+                    return [...complexityInsights.value.files].sort((a, b) => b.complexity - a.complexity);
+                });
+
+                const maxComplexity = computed(() => {
+                    const files = sortedComplexityFiles.value;
+                    return files.length > 0 ? files[0].complexity : 1;
+                });
+
                 // Charts & Visualizations
                 const renderCharts = () => {
                      // Same chart logic as before, just updated ID references if needed
@@ -717,7 +1232,11 @@ const dashboardHTML = `<!DOCTYPE html>
                     // Code Browser
                     fileTree, openFiles, activeFile, activeFileContent, openFile, closeFile, getFileName,
                     // Search
-                    searchQuery, searchResults, isSearching, handleSearch, formatPath
+                    searchQuery, searchResults, isSearching, handleSearch, formatPath,
+                    // Insights
+                    insightTab, insightsSummary, securityInsights, duplicationInsights, complexityInsights,
+                    loadInsights, loadInsightsSummary, loadSecurityInsights, loadDuplicationInsights, loadComplexityInsights,
+                    healthScore, sortedComplexityFiles, maxComplexity
                 };
             }
         }).mount('#app');

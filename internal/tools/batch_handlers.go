@@ -24,15 +24,20 @@ type BatchToolResult struct {
 	Duration int64       `json:"duration_ms,omitempty"`
 }
 
+// Batch execution configuration
+const (
+	// MaxConcurrentTools limits parallel tool executions to prevent resource exhaustion
+	MaxConcurrentTools = 8
+	// MaxBatchSize limits the number of tools in a single batch request
+	MaxBatchSize = 10
+)
+
 // Cached tool registry for fast lookups
 var (
 	toolRegistryCache     map[string]mcp.ToolHandler
 	toolRegistryCacheMu   sync.RWMutex
 	toolRegistryCacheOnce sync.Once
 )
-
-// Maximum concurrent tool executions to prevent resource exhaustion
-const maxConcurrentTools = 8
 
 func (h *Handler) batchExecuteToolsTool() *mcp.Tool {
 	return &mcp.Tool{
@@ -72,8 +77,8 @@ func (h *Handler) HandleBatchExecuteTools(ctx context.Context, req *mcp.CallTool
 	}
 
 	// Limit batch size to prevent abuse
-	if len(args.Requests) > 10 {
-		return nil, fmt.Errorf("batch size limited to 10 tools, got %d", len(args.Requests))
+	if len(args.Requests) > MaxBatchSize {
+		return nil, fmt.Errorf("batch size limited to %d tools, got %d", MaxBatchSize, len(args.Requests))
 	}
 
 	// Ensure tool registry is cached
@@ -83,7 +88,7 @@ func (h *Handler) HandleBatchExecuteTools(ctx context.Context, req *mcp.CallTool
 	var wg sync.WaitGroup
 
 	// Semaphore to limit concurrent executions
-	sem := make(chan struct{}, maxConcurrentTools)
+	sem := make(chan struct{}, MaxConcurrentTools)
 
 	for i, toolReq := range args.Requests {
 		wg.Add(1)

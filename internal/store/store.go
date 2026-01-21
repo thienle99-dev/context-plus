@@ -15,6 +15,17 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+// Database connection pool configuration
+const (
+	DefaultMaxOpenConns    = 25               // Maximum open connections
+	DefaultMaxIdleConns    = 5                // Maximum idle connections
+	DefaultConnMaxLifetime = 5 * time.Minute  // Connection max lifetime
+	DefaultConnMaxIdleTime = 10 * time.Minute // Idle connection timeout
+	DefaultBusyTimeout     = 10000            // SQLite busy timeout in ms
+	DefaultMaxRetries      = 3                // Max retries for busy errors
+	HeavyQueryThresholdMs  = 100              // Log queries slower than this
+)
+
 // Store manages the SQLite database for the workspace.
 type Store struct {
 	db *sql.DB
@@ -39,10 +50,10 @@ func NewStore(dbPath string) (*Store, error) {
 	}
 
 	// Configure connection pool for better concurrency handling
-	db.SetMaxOpenConns(25)                  // Allow up to 25 open connections
-	db.SetMaxIdleConns(5)                   // Keep 5 idle connections ready
-	db.SetConnMaxLifetime(5 * time.Minute)  // Recycle connections after 5 minutes
-	db.SetConnMaxIdleTime(10 * time.Minute) // Close idle connections after 10 minutes
+	db.SetMaxOpenConns(DefaultMaxOpenConns)
+	db.SetMaxIdleConns(DefaultMaxIdleConns)
+	db.SetConnMaxLifetime(DefaultConnMaxLifetime)
+	db.SetConnMaxIdleTime(DefaultConnMaxIdleTime)
 
 	if err := db.Ping(); err != nil {
 		return nil, fmt.Errorf("failed to ping db: %w", err)
@@ -65,8 +76,8 @@ func (s *Store) init() error {
 	if _, err := s.db.Exec(`PRAGMA journal_mode=WAL;`); err != nil {
 		return fmt.Errorf("failed to enable WAL mode: %w", err)
 	}
-	// Increase busy timeout to 10 seconds for better handling of concurrent access
-	if _, err := s.db.Exec(`PRAGMA busy_timeout = 10000;`); err != nil {
+	// Increase busy timeout for better handling of concurrent access
+	if _, err := s.db.Exec(fmt.Sprintf(`PRAGMA busy_timeout = %d;`, DefaultBusyTimeout)); err != nil {
 		return fmt.Errorf("failed to set busy timeout: %w", err)
 	}
 	// Enable foreign keys
@@ -127,14 +138,11 @@ func (s *Store) retryOnBusy(ctx context.Context, maxRetries int, operation func(
 	return fmt.Errorf("database busy after %d retries: %w", maxRetries, lastErr)
 }
 
-// LogHeavyQuery logs slow queries
+// LogHeavyQuery logs slow queries that exceed HeavyQueryThresholdMs
 func (s *Store) LogHeavyQuery(queryType string, duration int64, extra string) {
-	// Only log if duration > threshold (e.g. 100ms)
-	if duration > 100 {
-		// slog.Warn("Heavy query detected", "type", queryType, "duration_ms", duration, "extra", extra)
-		// For now simple print or structured log if logger available.
-		// Since we don't have logger in Store, we might need to inject it or use global/std log.
-		fmt.Fprintf(os.Stderr, "[Store WARN] Heavy query %s took %dms. %s\n", queryType, duration, extra)
+	if duration > HeavyQueryThresholdMs {
+		fmt.Fprintf(os.Stderr, "[Store WARN] Heavy query %s took %dms (threshold: %dms). %s\n",
+			queryType, duration, HeavyQueryThresholdMs, extra)
 	}
 }
 
@@ -217,7 +225,7 @@ func (s *Store) GetFile(ctx context.Context, path string) (FileMeta, bool, error
 func (s *Store) ListFiles(ctx context.Context) ([]FileMeta, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT path, hash, size, mod_time, language, loc, complexity, last_summary_hash FROM files`)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to query files: %w", err)
 	}
 	defer rows.Close()
 
@@ -226,12 +234,15 @@ func (s *Store) ListFiles(ctx context.Context) ([]FileMeta, error) {
 		var m FileMeta
 		var lastSummaryHash sql.NullString
 		if err := rows.Scan(&m.Path, &m.Hash, &m.Size, &m.ModTime, &m.Language, &m.LOC, &m.Complexity, &lastSummaryHash); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to scan file row: %w", err)
 		}
 		if lastSummaryHash.Valid {
 			m.LastSummaryHash = lastSummaryHash.String
 		}
 		files = append(files, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating file rows: %w", err)
 	}
 	return files, nil
 }
@@ -301,7 +312,7 @@ func (s *Store) SearchChunks(ctx context.Context, query string, limit int) ([]Co
 
 	rows, err := s.db.QueryContext(ctx, `SELECT file_path, start_line, end_line, text FROM chunks WHERE text LIKE ? LIMIT ?`, "%"+query+"%", limit)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to search chunks: %w", err)
 	}
 	defer rows.Close()
 
@@ -309,11 +320,38 @@ func (s *Store) SearchChunks(ctx context.Context, query string, limit int) ([]Co
 	for rows.Next() {
 		var c CodeChunk
 		if err := rows.Scan(&c.FilePath, &c.StartLine, &c.EndLine, &c.Text); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to scan chunk row: %w", err)
 		}
 		results = append(results, c)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating chunk rows: %w", err)
+	}
 	return results, nil
+}
+
+// GetChunksByFile retrieves all chunks for a specific file path efficiently
+func (s *Store) GetChunksByFile(ctx context.Context, filePath string) ([]CodeChunk, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT file_path, start_line, end_line, text FROM chunks WHERE file_path = ? ORDER BY start_line`,
+		filePath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get chunks for file %s: %w", filePath, err)
+	}
+	defer rows.Close()
+
+	var chunks []CodeChunk
+	for rows.Next() {
+		var c CodeChunk
+		if err := rows.Scan(&c.FilePath, &c.StartLine, &c.EndLine, &c.Text); err != nil {
+			return nil, fmt.Errorf("failed to scan chunk row: %w", err)
+		}
+		chunks = append(chunks, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating chunk rows: %w", err)
+	}
+	return chunks, nil
 }
 
 // Symbol Operations
@@ -374,13 +412,15 @@ func (s *Store) BatchInsertSymbols(ctx context.Context, symbols []Symbol) (map[s
 	})
 }
 
-// BatchInsertReferences inserts multiple references in a single transaction
+// BatchInsertReferences inserts multiple references in a single transaction.
+// Individual insert errors are logged but don't fail the entire batch.
 func (s *Store) BatchInsertReferences(ctx context.Context, refs []Reference) error {
 	if len(refs) == 0 {
 		return nil
 	}
 
-	return s.retryOnBusy(ctx, 3, func() error {
+	var skippedCount int
+	err := s.retryOnBusy(ctx, DefaultMaxRetries, func() error {
 		tx, err := s.db.BeginTx(ctx, nil)
 		if err != nil {
 			return err
@@ -395,19 +435,26 @@ func (s *Store) BatchInsertReferences(ctx context.Context, refs []Reference) err
 
 		for _, ref := range refs {
 			if _, err := stmt.ExecContext(ctx, ref.SourceSymbolID, ref.TargetSymbolID, ref.FilePath, ref.Line, ref.Kind); err != nil {
-				// Skip individual errors to avoid failing entire batch
+				// Log individual errors but continue with other references
+				skippedCount++
 				continue
 			}
 		}
 
 		return tx.Commit()
 	})
+
+	if skippedCount > 0 {
+		fmt.Fprintf(os.Stderr, "[Store WARN] BatchInsertReferences: skipped %d/%d references due to errors\n", skippedCount, len(refs))
+	}
+
+	return err
 }
 
 func (s *Store) GetSymbolsByFile(ctx context.Context, path string) ([]Symbol, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, file_path, name, kind, start_line, end_line, signature, doc FROM symbols WHERE file_path = ?`, path)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to query symbols for file %s: %w", path, err)
 	}
 	defer rows.Close()
 
@@ -415,9 +462,12 @@ func (s *Store) GetSymbolsByFile(ctx context.Context, path string) ([]Symbol, er
 	for rows.Next() {
 		var sym Symbol
 		if err := rows.Scan(&sym.ID, &sym.FilePath, &sym.Name, &sym.Kind, &sym.StartLine, &sym.EndLine, &sym.Signature, &sym.Doc); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to scan symbol row: %w", err)
 		}
 		symbols = append(symbols, sym)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating symbol rows: %w", err)
 	}
 	return symbols, nil
 }
@@ -445,7 +495,7 @@ func (s *Store) InsertReference(ctx context.Context, ref Reference) error {
 func (s *Store) GetReferencesTo(ctx context.Context, symbolID int64) ([]Reference, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, source_symbol_id, target_symbol_id, file_path, line, kind FROM symbol_references WHERE target_symbol_id = ?`, symbolID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to query references to symbol %d: %w", symbolID, err)
 	}
 	defer rows.Close()
 
@@ -453,9 +503,12 @@ func (s *Store) GetReferencesTo(ctx context.Context, symbolID int64) ([]Referenc
 	for rows.Next() {
 		var ref Reference
 		if err := rows.Scan(&ref.ID, &ref.SourceSymbolID, &ref.TargetSymbolID, &ref.FilePath, &ref.Line, &ref.Kind); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to scan reference row: %w", err)
 		}
 		refs = append(refs, ref)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating reference rows: %w", err)
 	}
 	return refs, nil
 }
@@ -463,7 +516,7 @@ func (s *Store) GetReferencesTo(ctx context.Context, symbolID int64) ([]Referenc
 func (s *Store) GetReferencesFrom(ctx context.Context, symbolID int64) ([]Reference, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, source_symbol_id, target_symbol_id, file_path, line, kind FROM symbol_references WHERE source_symbol_id = ?`, symbolID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to query references from symbol %d: %w", symbolID, err)
 	}
 	defer rows.Close()
 
@@ -471,9 +524,12 @@ func (s *Store) GetReferencesFrom(ctx context.Context, symbolID int64) ([]Refere
 	for rows.Next() {
 		var ref Reference
 		if err := rows.Scan(&ref.ID, &ref.SourceSymbolID, &ref.TargetSymbolID, &ref.FilePath, &ref.Line, &ref.Kind); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to scan reference row: %w", err)
 		}
 		refs = append(refs, ref)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating reference rows: %w", err)
 	}
 	return refs, nil
 }
@@ -505,7 +561,7 @@ func (s *Store) InsertHistory(ctx context.Context, entry HistoryEntry) (int64, e
 func (s *Store) GetFileHistory(ctx context.Context, filePath string, limit int) ([]HistoryEntry, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, file_path, timestamp, diff, author, action FROM history WHERE file_path = ? ORDER BY timestamp DESC LIMIT ?`, filePath, limit)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to query history for file %s: %w", filePath, err)
 	}
 	defer rows.Close()
 
@@ -513,9 +569,12 @@ func (s *Store) GetFileHistory(ctx context.Context, filePath string, limit int) 
 	for rows.Next() {
 		var entry HistoryEntry
 		if err := rows.Scan(&entry.ID, &entry.FilePath, &entry.Timestamp, &entry.Diff, &entry.Author, &entry.Action); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to scan history row: %w", err)
 		}
 		entries = append(entries, entry)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating history rows: %w", err)
 	}
 	return entries, nil
 }
@@ -523,7 +582,7 @@ func (s *Store) GetFileHistory(ctx context.Context, filePath string, limit int) 
 func (s *Store) GetRecentHistory(ctx context.Context, limit int) ([]HistoryEntry, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, file_path, timestamp, diff, author, action FROM history ORDER BY timestamp DESC LIMIT ?`, limit)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to query recent history: %w", err)
 	}
 	defer rows.Close()
 
@@ -531,9 +590,12 @@ func (s *Store) GetRecentHistory(ctx context.Context, limit int) ([]HistoryEntry
 	for rows.Next() {
 		var entry HistoryEntry
 		if err := rows.Scan(&entry.ID, &entry.FilePath, &entry.Timestamp, &entry.Diff, &entry.Author, &entry.Action); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to scan history row: %w", err)
 		}
 		entries = append(entries, entry)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating history rows: %w", err)
 	}
 	return entries, nil
 }
@@ -553,6 +615,9 @@ func (s *Store) FindSymbolByName(ctx context.Context, name string) ([]Symbol, er
 		}
 		symbols = append(symbols, sym)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating symbols: %w", err)
+	}
 	return symbols, nil
 }
 
@@ -570,6 +635,9 @@ func (s *Store) FindSymbolByNameAndKind(ctx context.Context, name, kind string) 
 			return nil, err
 		}
 		symbols = append(symbols, sym)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating symbols: %w", err)
 	}
 	return symbols, nil
 }
@@ -627,6 +695,9 @@ func (s *Store) GetAllReferencesToSymbol(ctx context.Context, symbolName string)
 		}
 		results = append(results, rwc)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating references: %w", err)
+	}
 	return results, nil
 }
 
@@ -651,6 +722,9 @@ func (s *Store) GetInterfaceImplementations(ctx context.Context, interfaceName s
 			return nil, err
 		}
 		symbols = append(symbols, sym)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating implementations: %w", err)
 	}
 	return symbols, nil
 }

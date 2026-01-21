@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -95,7 +96,7 @@ func (i *Indexer) worker() {
 	for {
 		select {
 		case path := <-i.jobs:
-			_ = time.Now()
+			start := time.Now()
 
 			// Update queue depth metric
 			i.updateMetrics(func(m *Metrics) {
@@ -104,14 +105,15 @@ func (i *Indexer) worker() {
 
 			if err := i.indexFile(i.ctx, path); err != nil {
 				if err != context.Canceled {
-					i.logger.Error("Failed to index file", "path", path, "error", err)
+					i.logger.Error("Failed to index file", "path", path, "error", err, "duration_ms", time.Since(start).Milliseconds())
 					i.updateMetrics(func(m *Metrics) { m.Errors++ })
 				}
 			} else {
 				i.updateMetrics(func(m *Metrics) {
 					m.TotalIndexed++
 					m.LastIndexed = time.Now()
-					// Simple EWMA or instantaneous rate could go here
+					// Track processing rate (simple averaging)
+					m.ProcessingRate = float64(m.TotalIndexed) / time.Since(start).Seconds()
 				})
 			}
 
@@ -260,22 +262,25 @@ func (i *Indexer) RemoveFile(ctx context.Context, absPath string) error {
 func (i *Indexer) indexFile(ctx context.Context, absPath string) error {
 	hash, size, err := getFileHash(absPath)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to hash file %s: %w", absPath, err)
 	}
 
-	relPath, _ := fs.RelPath(i.rootPath, absPath)
+	relPath, err := fs.RelPath(i.rootPath, absPath)
+	if err != nil {
+		return fmt.Errorf("failed to get relative path for %s: %w", absPath, err)
+	}
 
 	existing, found, err := i.store.GetFile(ctx, relPath)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to check existing file %s: %w", relPath, err)
 	}
 	if found && existing.Hash == hash {
-		return nil
+		return nil // File unchanged, skip indexing
 	}
 
 	content, err := os.ReadFile(absPath)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to read file %s: %w", absPath, err)
 	}
 
 	chunks := i.chunkFile(relPath, string(content))
@@ -309,12 +314,12 @@ func (i *Indexer) indexFile(ctx context.Context, absPath string) error {
 	}
 
 	if err := i.store.UpsertFile(ctx, meta); err != nil {
-		return err
+		return fmt.Errorf("failed to upsert file metadata for %s: %w", relPath, err)
 	}
 
 	// ReplaceChunks also stores vectors now
 	if err := i.store.ReplaceChunks(ctx, relPath, chunks); err != nil {
-		return err
+		return fmt.Errorf("failed to replace chunks for %s: %w", relPath, err)
 	}
 
 	if err := i.indexSymbols(ctx, relPath, content); err != nil {
@@ -413,8 +418,16 @@ func (i *Indexer) indexSymbols(ctx context.Context, relPath string, content []by
 func (i *Indexer) chunkFile(relPath, content string) []store.CodeChunk {
 	lines := strings.Split(content, "\n")
 	var chunks []store.CodeChunk
-	chunkSize := 50
-	overlap := 5
+	chunkSize := i.config.ChunkSize
+	overlap := i.config.ChunkOverlap
+
+	// Use defaults if not configured
+	if chunkSize <= 0 {
+		chunkSize = DefaultChunkSize
+	}
+	if overlap <= 0 {
+		overlap = DefaultChunkOverlap
+	}
 
 	for start := 0; start < len(lines); start += (chunkSize - overlap) {
 		end := start + chunkSize
@@ -423,7 +436,6 @@ func (i *Indexer) chunkFile(relPath, content string) []store.CodeChunk {
 		}
 
 		chunkText := strings.Join(lines[start:end], "\n")
-		// Add line numbers to context? Optionally.
 
 		chunks = append(chunks, store.CodeChunk{
 			FilePath:  relPath,
